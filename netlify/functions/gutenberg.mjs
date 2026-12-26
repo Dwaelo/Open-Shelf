@@ -1,6 +1,8 @@
 // Search Project Gutenberg's catalogue and hand one book's text to the reader.
 // Uses a mirror, not the main website, which is meant for people only.
 import { gunzipSync } from 'node:zlib';
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 
 const MIRROR = 'https://gutenberg.pglaf.org/cache/epub';
 let catalog = null;
@@ -30,20 +32,40 @@ export function authorName(field) {
   return parts.length > 1 ? `${parts[1].replace(/\s*\(.*?\)/, '')} ${parts[0]}` : parts[0] || 'Unknown author';
 }
 
+// keep only what search needs: [id, title, authors, language]
+export function trim(csv) {
+  const [head, ...rows] = parseCSV(csv);
+  const col = name => head.indexOf(name);
+  const id = col('Text#'), type = col('Type'), title = col('Title'), lang = col('Language'), authors = col('Authors');
+  return rows.filter(r => r[type] === 'Text' && r[title]).map(r => [Number(r[id]), r[title].replace(/\s+/g, ' ').trim(), r[authors], r[lang]]);
+}
+
+export async function download() {
+  let last;
+  for (const url of ['https://www.gutenberg.org/cache/epub/feeds/pg_catalog.csv.gz', `${MIRROR}/feeds/pg_catalog.csv.gz`]) {
+    try {
+      const res = await fetch(url, { signal: AbortSignal.timeout(url.includes('www.') ? 12000 : 90000) });
+      if (!res.ok) throw new Error(url + ' ' + res.status);
+      let data = Buffer.from(await res.arrayBuffer());
+      if (data[0] === 0x1f && data[1] === 0x8b) data = gunzipSync(data);
+      return trim(data.toString('utf8'));
+    } catch (e) { last = e; console.warn(String(e)); }
+  }
+  throw last;
+}
+
+// the copy saved while the site was built; downloading during a visit is too slow
+function saved() {
+  for (const file of [resolve('netlify/functions/catalog.json.gz'), resolve('catalog.json.gz')]) {
+    if (existsSync(file)) return JSON.parse(gunzipSync(readFileSync(file)));
+  }
+  return null;
+}
+
 async function books() {
-  if (!catalog) catalog = (async () => {
-    const res = await fetch(`${MIRROR}/feeds/pg_catalog.csv.gz`);
-    if (!res.ok) throw new Error('catalogue ' + res.status);
-    let data = Buffer.from(await res.arrayBuffer());
-    if (data[0] === 0x1f && data[1] === 0x8b) data = gunzipSync(data);
-    const [head, ...rows] = parseCSV(data.toString('utf8'));
-    const col = name => head.indexOf(name);
-    const id = col('Text#'), type = col('Type'), title = col('Title'), lang = col('Language'), authors = col('Authors');
-    return rows.filter(r => r[type] === 'Text' && r[title]).map(r => {
-      const t = r[title].replace(/\s+/g, ' ').trim();
-      return { id: Number(r[id]), title: t, author: authorName(r[authors]), language: r[lang], t: plain(t), a: plain(r[authors]) };
-    });
-  })().catch(e => { catalog = null; throw e; });
+  if (!catalog) catalog = (async () => (saved() || await download()).map(([id, title, authors, language]) =>
+    ({ id, title, author: authorName(authors), language, t: plain(title), a: plain(authors) })))()
+    .catch(e => { catalog = null; throw e; });
   return catalog;
 }
 

@@ -1,0 +1,7 @@
+[build]
+  command = "node scripts/catalog.mjs"
+  publish = "."
+
+[functions]
+  directory = "netlify/functions"
+  included_files = ["netlify/functions/catalog.json.gz"]

@@ -14,6 +14,9 @@ Reads EPUB, PDF, TXT and Markdown. Plain HTML, CSS and JavaScript with no build 
 
 Supabase's built-in email sender is heavily rate limited. Connect your own SMTP provider before inviting readers.
 
+## Project Gutenberg
+`netlify/functions/gutenberg.mjs` searches Gutenberg's catalogue and fetches a book from a mirror only when someone opens it. Nothing is stored. It needs Netlify, deployed from the Git repository. Gutenberg books are public domain in the United States; check the law where you are.
+
 ## Run on your computer
 `python3 -m http.server 8000`, then open http://localhost:8000 and add that address to the allowed redirect URLs.
 

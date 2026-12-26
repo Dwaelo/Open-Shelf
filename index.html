@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Open Shelf</title>
 <meta name="description" content="A free, open-source library. Read books and keep your own shelf.">
-<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
@@ -15,14 +15,15 @@
 <div id="hero">
 <div id="hall">
 <canvas id="hallCanvas" tabindex="0" aria-label="3D library. Drag to look around, use arrow keys or W A S D to walk."></canvas>
+<button id="expand" type="button" aria-label="Full screen">⛶</button>
 <form id="findForm" role="search"><input id="find" type="search" placeholder="Search a book or author…" aria-label="Search the library" autocomplete="off"><div id="results" hidden></div></form>
 <canvas id="map" width="150" height="260" aria-label="Floor map. Sections A to Z."></canvas>
-<p id="hallMsg" role="status">Drag to look. Walk with the arrows. Tap a book, or search.</p>
+<p id="hallMsg" role="status">Drag to look around. Tap the floor to walk, or search for a book.</p>
 <span id="tip" hidden></span>
-<aside id="card" hidden><button id="cardClose" type="button" aria-label="Put the book back">×</button><p class="where" id="cardWhere"></p><h2 id="cardTitle"></h2><p id="cardAuthor"></p><p class="about" id="cardNote"></p>
-<div class="acts"><a class="btn primary" id="cardRead">Read now</a><a class="btn" id="cardMore">Save or download</a><button type="button" id="cardAsk" class="primary">Request this book</button></div></aside>
 <button id="skip" type="button" hidden>Skip the walk</button>
-<div class="pad"><button type="button" data-move="f" aria-label="Walk forward">▲</button><button type="button" data-move="tl" aria-label="Turn left">◀</button><button type="button" data-move="b" aria-label="Walk back">▼</button><button type="button" data-move="tr" aria-label="Turn right">▶</button></div>
+<div id="stick" aria-hidden="true"><i></i></div>
+<button id="sectionsBtn" type="button">Sections A–Z</button>
+<div id="sheet" hidden><p>Go to authors starting with<button id="sheetClose" type="button" aria-label="Close">×</button></p><div id="letters"></div></div>
 <button id="toList" type="button">List view ↓</button>
 <div id="az" aria-label="Jump to a section"></div>
 </div>
@@ -75,15 +76,7 @@
 <div id="inbox" hidden><h2>Messages from readers</h2><div id="messages"></div></div>
 </section>
 
-<section id="readView" hidden>
-<div class="bar"><a class="btn" href="#library" style="text-decoration:none;color:inherit">← Library</a><h2 id="rTitle"></h2>
-<div id="pdfCtl" hidden><button id="prev" aria-label="Previous page">‹</button><span id="count"></span><button id="next" aria-label="Next page">›</button></div>
-<div><button id="smaller" aria-label="Zoom out">A−</button><button id="bigger" aria-label="Zoom in">A+</button></div></div>
-<p class="note" id="rMsg" role="status"></p>
-<div id="epub" hidden></div>
-<div class="scroll"><canvas id="page" hidden></canvas></div>
-<article id="text" hidden></article>
-</section>
+
 <section id="signView" hidden><form id="signForm"><h1>Sign in or create an account</h1>
 <p class="note">We email you a link. No password needed.</p>
 <label>Email<input id="email" type="email" autocomplete="email" required></label>
@@ -94,9 +87,9 @@
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/epubjs@0.3.93/dist/epub.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
+<script src="reader.js"></script>
 <script src="app.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="library3d.js"></script>

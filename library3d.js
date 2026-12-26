@@ -10,7 +10,11 @@ const SAMPLES=true;
 const CLASSICS=`Aesop|Fables;Alcott, Louisa May|Little Women;Alighieri, Dante|The Divine Comedy;Aristotle|Nicomachean Ethics;Aurelius, Marcus|Meditations;Austen, Jane|Pride and Prejudice;Austen, Jane|Emma;Barrie, J. M.|Peter Pan;Baum, L. Frank|The Wizard of Oz;Brontë, Charlotte|Jane Eyre;Brontë, Emily|Wuthering Heights;Bunyan, John|The Pilgrim's Progress;Burnett, Frances Hodgson|The Secret Garden;Carroll, Lewis|Alice in Wonderland;Cervantes, Miguel de|Don Quixote;Chaucer, Geoffrey|The Canterbury Tales;Chekhov, Anton|The Lady with the Dog;Confucius|The Analects;Conrad, Joseph|Heart of Darkness;Darwin, Charles|On the Origin of Species;Defoe, Daniel|Robinson Crusoe;Descartes, René|Meditations on First Philosophy;Dickens, Charles|Great Expectations;Dickens, Charles|A Tale of Two Cities;Dostoevsky, Fyodor|Crime and Punishment;Douglass, Frederick|Narrative of a Life;Doyle, Arthur Conan|Sherlock Holmes;Du Bois, W. E. B.|The Souls of Black Folk;Dumas, Alexandre|The Count of Monte Cristo;Eliot, George|Middlemarch;Emerson, Ralph Waldo|Essays;Epictetus|The Enchiridion;Equiano, Olaudah|The Interesting Narrative;Flaubert, Gustave|Madame Bovary;Franklin, Benjamin|Autobiography;Freud, Sigmund|The Interpretation of Dreams;Gaskell, Elizabeth|North and South;Gibbon, Edward|Decline and Fall of Rome;Goethe, Johann Wolfgang von|Faust;Grimm, Brothers|Fairy Tales;Hardy, Thomas|Tess of the d'Urbervilles;Hawthorne, Nathaniel|The Scarlet Letter;Herodotus|The Histories;Homer|The Iliad;Homer|The Odyssey;Hugo, Victor|Les Misérables;Hume, David|A Treatise of Human Nature;Ibsen, Henrik|A Doll's House;Irving, Washington|The Sketch Book;James, Henry|The Portrait of a Lady;James, William|Pragmatism;Jerome, Jerome K.|Three Men in a Boat;Joyce, James|Dubliners;Kafka, Franz|The Metamorphosis;Kant, Immanuel|Critique of Pure Reason;Keats, John|Poems;Khayyam, Omar|The Rubaiyat;Kipling, Rudyard|The Jungle Book;Lao Tzu|Tao Te Ching;Locke, John|Two Treatises of Government;London, Jack|The Call of the Wild;Lucretius|On the Nature of Things;Machiavelli, Niccolò|The Prince;Melville, Herman|Moby-Dick;Mill, John Stuart|On Liberty;Milton, John|Paradise Lost;Montaigne, Michel de|Essays;Montgomery, L. M.|Anne of Green Gables;Nesbit, E.|The Railway Children;Newton, Isaac|Principia;Nietzsche, Friedrich|Thus Spoke Zarathustra;Nightingale, Florence|Notes on Nursing;Orczy, Baroness|The Scarlet Pimpernel;Ovid|Metamorphoses;Owen, Wilfred|Poems;Paine, Thomas|Common Sense;Plato|The Republic;Poe, Edgar Allan|Tales of Mystery;Pushkin, Alexander|Eugene Onegin;Quiller-Couch, Arthur|On the Art of Writing;Quincey, Thomas De|Confessions of an Opium-Eater;Rousseau, Jean-Jacques|The Social Contract;Rumi|The Masnavi;Ruskin, John|Unto This Last;Seneca|Letters from a Stoic;Shakespeare, William|Hamlet;Shakespeare, William|Sonnets;Shelley, Mary|Frankenstein;Smith, Adam|The Wealth of Nations;Stevenson, Robert Louis|Treasure Island;Stoker, Bram|Dracula;Sun Tzu|The Art of War;Swift, Jonathan|Gulliver's Travels;Thoreau, Henry David|Walden;Tolstoy, Leo|War and Peace;Tolstoy, Leo|Anna Karenina;Twain, Mark|Huckleberry Finn;Unamuno, Miguel de|Mist;Undset, Sigrid|Kristin Lavransdatter;Verne, Jules|Around the World in Eighty Days;Verne, Jules|Twenty Thousand Leagues;Virgil|The Aeneid;Voltaire|Candide;Washington, Booker T.|Up from Slavery;Wells, H. G.|The Time Machine;Wharton, Edith|The Age of Innocence;Wilde, Oscar|The Picture of Dorian Gray;Wollstonecraft, Mary|A Vindication of the Rights of Woman;Woolf, Virginia|Mrs Dalloway;Xenophon|Anabasis;Yeats, W. B.|Poems;Yonge, Charlotte|The Daisy Chain;Zitkala-Ša|American Indian Stories;Zola, Émile|Germinal`
  .split(';').map(s=>{const [a,t]=s.split('|'),[last,first]=a.split(', ');return{title:t,author:first?first+' '+last:last,sort:last,sample:true,id:'s-'+t+last}});
 
+const GUIDE={id:'guide',title:'Welcome to Open Shelf',author:'Open Shelf',sort:'Open',blocks:[{h:true,t:'Welcome'},{t:'This is a book you can flip through. Tap the right page, swipe, or press the arrow keys to turn it. Tap the left page to go back.'},{h:true,t:'Finding a book'},{t:'Search by title or author and you will be walked to the shelf. Authors are arranged from A to Z: A to M on one side of the hall, N to Z on the other.'},{h:true,t:'Walking about'},{t:'On a computer, use the arrow keys or W A S D and drag to look around. On a phone, push the round control to walk, drag to look, or tap the floor to go there.'},{h:true,t:'Your own shelf'},{t:'Sign in to keep favourites, save books for later and mark the ones you have finished. The library remembers your page on this device.'},{h:true,t:'Missing something?'},{t:'Ask for it from the Request page. Happy reading.'}]};
+// Gutenberg books need the site's own server function, so they are off in the preview
+window.GUTENBERG=window.CONFIG&&window.CONFIG.url?'/.netlify/functions/gutenberg':'';
 const T=THREE,L=6.4,BAYS=13,END=-BAYS*L,EYE=2.3,AZ='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const FONT='-apple-system,BlinkMacSystemFont,"SF Pro Display","SF Pro Text",Figtree,"Segoe UI",Roboto,Helvetica,Arial,sans-serif';
 const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let renderer;
 try{renderer=new T.WebGLRenderer({canvas:$('hallCanvas'),antialias:true,powerPreference:'high-performance'})}catch(e){return fail()}
@@ -126,7 +130,7 @@ const dust=new T.Points(new T.BufferGeometry(),new T.PointsMaterial({color:'#ffd
 
 // section signs
 function signTex(letter){return tex(256,320,(g,w,h)=>{g.fillStyle='#241208';g.fillRect(0,0,w,h);g.strokeStyle='#d5a85a';g.lineWidth=10;g.strokeRect(12,12,w-24,h-24);g.fillStyle='#ffe7b5';g.textAlign='center';
-  g.font='700 190px Georgia,serif';g.fillText(letter,w/2,220);g.font='600 30px Georgia,serif';g.fillStyle='#d5a85a';g.fillText('AUTHORS',w/2,276)})}
+  g.font=`700 190px ${FONT}`;g.fillText(letter,w/2,220);g.font=`600 30px ${FONT}`;g.fillStyle='#d5a85a';g.fillText('AUTHORS',w/2,276)})}
 const signs=[];
 for(let i=0;i<26;i++){
   const s=i<13?-1:1,z=-(i%13)*L,m=new T.MeshBasicMaterial({map:signTex(AZ[i]),side:T.DoubleSide});
@@ -169,20 +173,13 @@ const letterOf=b=>{const c=surname(b).normalize('NFD').toUpperCase().match(/[A-Z
 const coverURL=b=>b.coverId&&/^[\w-]+$/.test(b.coverId)?'/_blob/'+b.coverId:b.cover_path&&typeof fileUrl==='function'?fileUrl('covers',b.cover_path):'';
 function wrap(g,text,x,y,max,lh){let line='';for(const word of text.split(/\s+/)){if(line&&g.measureText(line+' '+word).width>max){g.fillText(line,x,y);y+=lh;line=word}else line=line?line+' '+word:word}g.fillText(line,x,y);return y}
 function spineFor(b,col){return tex(96,448,(g,w,h)=>{g.fillStyle=col;g.fillRect(0,0,w,h);g.fillStyle='#f3cf7e';for(const y of [14,28,h-34,h-20])g.fillRect(0,y,w,6);
-  g.save();g.translate(w/2,h/2);g.rotate(Math.PI/2);g.textAlign='center';g.fillStyle='#fff3d6';let s=44;const t=b.title.length>30?b.title.slice(0,28)+'…':b.title;do{g.font=`700 ${s}px Georgia,serif`;s-=2}while(g.measureText(t).width>h-90&&s>18);g.fillText(t,0,s*.35);g.restore()})}
+  g.save();g.translate(w/2,h/2);g.rotate(Math.PI/2);g.textAlign='center';g.fillStyle='#fff3d6';let s=44;const t=b.title.length>30?b.title.slice(0,28)+'…':b.title;do{g.font=`700 ${s}px ${FONT}`;s-=2}while(g.measureText(t).width>h-90&&s>18);g.fillText(t,0,s*.35);g.restore()})}
 function coverFor(b,col){return tex(358,512,(g,w,h)=>{g.fillStyle=col;g.fillRect(0,0,w,h);g.strokeStyle='#f3cf7e';g.lineWidth=6;g.strokeRect(20,20,w-40,h-40);g.lineWidth=2;g.strokeRect(34,34,w-68,h-68);
-  g.textAlign='center';g.fillStyle='#fff3d6';g.font='700 44px Georgia,serif';wrap(g,b.title,w/2,150,w-100,52);g.font='italic 28px Georgia,serif';g.fillStyle='#f3cf7e';wrap(g,b.author||'Unknown author',w/2,h-110,w-90,34)})}
-let catalog=[],meshes=[],dataKey=null;
+  g.textAlign='center';g.fillStyle='#fff3d6';g.font=`700 44px ${FONT}`;wrap(g,b.title,w/2,150,w-100,52);g.font=`500 28px ${FONT}`;g.fillStyle='#f3cf7e';wrap(g,b.author||'Unknown author',w/2,h-110,w-90,34)})}
+let catalog=[],meshes=[],dataKey=null,reserved={},used={},real=[];
+const found=[]; // Gutenberg books people have searched for in this visit
 const leather={},pages=new T.MeshLambertMaterial({color:'#e8d8b4'}),bookGeo=new T.BoxGeometry(.17,.78,.5);
-function arrange(){
-  let real=[];try{real=books.filter(b=>b&&typeof b.title==='string')}catch(e){}
-  const key=(typeof loaded!=='undefined'&&loaded)+JSON.stringify(real.map(b=>[b.id,b.title,b.author,b.coverId,b.cover_path]));
-  if(key===dataKey)return;dataKey=key;
-  close(true);for(const m of meshes){scene.remove(m);m.material.forEach(x=>{if(x.map){x.map.dispose();x.dispose()}})}meshes=[];
-  const have=new Set(real.map(b=>b.title.toLowerCase()));
-  catalog=[...real,...(SAMPLES?CLASSICS.filter(b=>!have.has(b.title.toLowerCase())):[])];
-  const reserved={},used={};
-  [...catalog].sort((a,b)=>surname(a).localeCompare(surname(b))||a.title.localeCompare(b.title)).forEach(b=>{
+function place(b){
     const bay=letterOf(b),n=used[bay]=(used[bay]??-1)+1,side=Math.floor(n/70)%2?'near':'far';
     const fi=faces.findIndex(f=>f.bay===bay&&f.which===side),f=faces[fi],ri=[2,1,3,4,0][Math.floor((n%70)/14)],col=n%14;
     // read left to right from where the visitor stands
@@ -195,7 +192,17 @@ function arrange(){
     m.position.set(f.ox+f.ux*u-f.nx*.19,f.rows[ri]+.4,f.oz+f.nz*-.19);m.rotation.y=f.nz>0?0:Math.PI;
     m.userData={book:b,letter:bay,face:side,home:m.position.clone(),turn:m.rotation.y,u};
     scene.add(m);meshes.push(m);
-  });
+    return m;
+}
+function arrange(){
+  real=[];try{real=books.filter(b=>b&&typeof b.title==='string')}catch(e){}
+  const key=(typeof loaded!=='undefined'&&loaded)+JSON.stringify(real.map(b=>[b.id,b.title,b.author,b.coverId,b.cover_path]));
+  if(key===dataKey)return;dataKey=key;
+  close(true);for(const m of meshes){scene.remove(m);m.material.forEach(x=>{if(x.map){x.map.dispose();x.dispose()}})}meshes=[];
+  const have=new Set(real.map(b=>b.title.toLowerCase()));
+  catalog=[GUIDE,...real,...(SAMPLES?CLASSICS.filter(b=>!have.has(b.title.toLowerCase())):[]),...found];
+  reserved={};used={};
+  [...catalog].sort((a,b)=>surname(a).localeCompare(surname(b))||a.title.localeCompare(b.title)).forEach(place);
   fillBooks(reserved);search();
 }
 
@@ -242,40 +249,53 @@ function goBook(m){
   go(h.x,z,far?0:Math.PI,Math.atan2(h.y-EYE,2),()=>take(m));
 }
 function take(m){
-  if(held&&held!==m)close();
+  if(held===m&&Reader.isOpen)return;
   held=m;const u=m.userData,b=u.book;say('');
-  $('cardTitle').textContent=b.title;$('cardAuthor').textContent=b.author||'Unknown author';
-  $('cardWhere').textContent='Section '+AZ[u.letter]+(b.category?' · '+b.category:'');
-  $('cardNote').textContent=b.sample?'Example title: no copy has been uploaded yet.':b.description||'';
-  $('cardRead').hidden=$('cardMore').hidden=!!b.sample;$('cardAsk').hidden=!b.sample;
-  if(!b.sample){$('cardRead').href='#read-'+b.id;$('cardMore').href='#book-'+b.id}
-  $('card').hidden=false;
   const url=coverURL(b);
   if(url&&!u.covered){u.covered=true;new T.TextureLoader().setCrossOrigin('anonymous').load(url,t=>{m.material[0].map.dispose();m.material[0].map=t;m.material[0].needsUpdate=true})}
+  setTimeout(()=>{if(held===m)Reader.open(b,{onClose:()=>{if(held===m)held=null}})},calm?0:650);
 }
-function close(instant){if(held){const m=held;held=null;if(instant)m.position.copy(m.userData.home)}$('card').hidden=true}
+function close(instant){if(held){const m=held;held=null;if(instant)m.position.copy(m.userData.home)}}
 function say(t){$('hallMsg').textContent=t}
-$('cardClose').onclick=()=>close();
-$('cardAsk').onclick=()=>{$('reqTitle').value=$('cardTitle').textContent;$('reqText').value=$('cardAuthor').textContent;location.hash='request'};
 $('skip').onclick=()=>{if(path)path.t=.999};
 
 // search, A to Z strip and map
+let asked=0,timer=null;
+function option(title,sub,onclick){const e=document.createElement('button'),s=document.createElement('small');e.type='button';e.textContent=title;s.textContent=sub;e.append(s);e.onclick=onclick;return e}
+const note=t=>{const p=document.createElement('p');p.textContent=t;return p};
+function shelve(g){
+  const same=meshes.find(m=>{const b=m.userData.book;return b.title.toLowerCase()===g.title.toLowerCase()&&surname(b).toLowerCase()===g.author.split(' ').pop().toLowerCase()});
+  if(same){if(same.userData.book.sample)same.userData.book.pg=g.id;return same}
+  const b={id:'pg-'+g.id,pg:g.id,title:g.title,author:g.author,language:g.language};
+  found.push(b);catalog.push(b);const m=place(b);fillBooks(reserved);return m;
+}
 function search(){
   const q=$('find').value.trim().toLowerCase(),box=$('results');
+  clearTimeout(timer);const mine=++asked;
   if(!q){box.hidden=true;return}
   const hits=meshes.filter(m=>(m.userData.book.title+' '+m.userData.book.author).toLowerCase().includes(q))
-    .sort((a,b)=>!!a.userData.book.sample-!!b.userData.book.sample||a.userData.book.title.localeCompare(b.userData.book.title)).slice(0,7);
-  box.replaceChildren(...hits.map(m=>{const b=m.userData.book,e=document.createElement('button'),s=document.createElement('small');e.type='button';e.textContent=b.title;
-    s.textContent=(b.author||'Unknown author')+' · Section '+AZ[m.userData.letter]+(b.sample?' · example':'');e.append(s);e.onclick=()=>{$('find').value=b.title;goBook(m)};return e}));
-  if(!hits.length){const p=document.createElement('p');p.textContent='No book found. You can request it from the Request page.';box.append(p)}
+    .sort((a,b)=>!!a.userData.book.sample-!!b.userData.book.sample||a.userData.book.title.localeCompare(b.userData.book.title)).slice(0,6);
+  box.replaceChildren(...hits.map(m=>{const b=m.userData.book;return option(b.title,(b.author||'Unknown author')+' · Section '+AZ[m.userData.letter],()=>{$('find').value=b.title;goBook(m)})}));
   box.hidden=false;
+  const PG=window.GUTENBERG;
+  if(!PG||q.length<3){if(!hits.length)box.append(note(PG?'Keep typing…':'No book found. You can request it from the Request page.'));return}
+  const wait=note('Searching Project Gutenberg…');box.append(wait);
+  timer=setTimeout(async()=>{
+    try{
+      const res=await fetch(PG+'?q='+encodeURIComponent(q));if(!res.ok)throw 0;const list=await res.json();if(mine!==asked)return;
+      const seen=new Set(hits.map(m=>m.userData.book.title.toLowerCase()+m.userData.book.author)),more=list.filter(g=>!seen.has(g.title.toLowerCase()+g.author));
+      wait.remove();
+      box.append(...more.map(g=>option(g.title,g.author+' · Project Gutenberg'+(g.language==='en'?'':' · '+g.language),()=>{$('find').value=g.title;goBook(shelve(g))})));
+      if(!hits.length&&!more.length)box.append(note('No book found. You can request it from the Request page.'));
+    }catch(e){if(mine===asked)wait.textContent='Gutenberg search is not available right now.'}
+  },450);
 }
 $('find').oninput=$('find').onfocus=search;
-$('findForm').onsubmit=e=>{e.preventDefault();search();$('results').querySelector('button')?.click()};
+$('findForm').onsubmit=e=>{e.preventDefault();$('results').querySelector('button')?.click()};
 for(let i=0;i<26;i++){const b=document.createElement('button');b.type='button';b.textContent=AZ[i];b.setAttribute('aria-label','Go to section '+AZ[i]);b.onclick=()=>goLetter(i);$('az').append(b)}
 const map=$('map'),mg=map.getContext('2d'),mz=z=>map.height-12-(10-z)/(10-END+3)*(map.height-22),mx=x=>map.width/2+x*(map.width/30);
 function drawMap(){
-  mg.clearRect(0,0,map.width,map.height);mg.font='bold 13px Georgia';mg.textAlign='center';mg.textBaseline='middle';
+  mg.clearRect(0,0,map.width,map.height);mg.font=`700 12px ${FONT}`;mg.textAlign='center';mg.textBaseline='middle';
   mg.fillStyle='#6b1d12';mg.fillRect(mx(-1.7),mz(END),mx(1.7)-mx(-1.7),mz(8)-mz(END));
   const cur=Math.abs(pos.x)>4.4?Math.floor(-pos.z/L)+(pos.x>0?13:0):-1;
   for(let i=0;i<26;i++){const x=i<13?-9:9,z=-(i%13+.5)*L,on=held?held.userData.letter===i:cur===i;
@@ -304,10 +324,28 @@ cv.onpointerup=e=>{
   if((hit.object===floor||hit.object===rug)&&walkable(hit.point.x,hit.point.z))go(hit.point.x,hit.point.z,null,0);
 };
 const MOVE={KeyW:'f',ArrowUp:'f',KeyS:'b',ArrowDown:'b',KeyA:'l',KeyD:'r',ArrowLeft:'tl',ArrowRight:'tr'};
-addEventListener('keydown',e=>{if($('hero').hidden||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;if(e.key==='Escape')close();const k=MOVE[e.code];if(k&&stage.getBoundingClientRect().bottom>200){e.preventDefault();keys.add(k)}});
+addEventListener('keydown',e=>{if($('hero').hidden||Reader.isOpen||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;const k=MOVE[e.code];if(k&&stage.getBoundingClientRect().bottom>200){e.preventDefault();keys.add(k)}});
 addEventListener('keyup',e=>keys.delete(MOVE[e.code]));addEventListener('blur',()=>keys.clear());
-for(const b of stage.querySelectorAll('[data-move]')){const k=b.dataset.move;b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys.add(k)};b.onpointerup=b.onpointercancel=()=>keys.delete(k);
-  b.onclick=e=>{if(!e.detail){keys.add(k);setTimeout(()=>keys.delete(k),350)}}}
+const stick=$('stick'),knob=stick.firstElementChild;let jx=0,jy=0,sid=null;
+function steer(e){const r=stick.getBoundingClientRect(),R=r.width/2;let x=(e.clientX-r.left-R)/R,y=(e.clientY-r.top-R)/R;const d=Math.hypot(x,y);if(d>1){x/=d;y/=d}jx=x;jy=y;knob.style.transform=`translate(${x*R*.55}px,${y*R*.55}px)`}
+const rest=()=>{sid=null;jx=jy=0;knob.style.transform=''};
+stick.onpointerdown=e=>{e.preventDefault();sid=e.pointerId;stick.setPointerCapture(sid);steer(e)};stick.onpointermove=e=>{if(e.pointerId===sid)steer(e)};stick.onpointerup=stick.onpointercancel=rest;
+for(let i=0;i<26;i++){const b=document.createElement('button');b.type='button';b.textContent=AZ[i];b.onclick=()=>{$('sheet').hidden=true;goLetter(i)};$('letters').append(b)}
+$('sectionsBtn').onclick=()=>{$('sheet').hidden=!$('sheet').hidden};$('sheetClose').onclick=()=>$('sheet').hidden=true;
+let native=false;
+function full(on){
+  if(on===stage.classList.contains('full'))return;
+  stage.classList.toggle('full',on);document.body.classList.toggle('immersive',on);
+  $('expand').textContent=on?'✕':'⛶';$('expand').setAttribute('aria-label',on?'Leave full screen':'Full screen');
+  // the browser's own full screen where it exists; iPhones just get the page version
+  if(on)document.documentElement.requestFullscreen?.().then(()=>native=true).catch(()=>{});
+  else if(native){native=false;if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}
+  size();
+}
+$('expand').onclick=()=>full(!stage.classList.contains('full'));
+addEventListener('fullscreenchange',()=>{if(!document.fullscreenElement&&native){native=false;full(false)}});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&!Reader.isOpen)full(false)});
+addEventListener('hashchange',()=>{if($('hero').hidden)full(false)});
 $('toList').onclick=()=>$('libView').scrollIntoView({behavior:calm?'auto':'smooth'});
 
 function size(){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w<h?82:66;camera.updateProjectionMatrix()}
@@ -319,11 +357,17 @@ function frame(now){
   requestAnimationFrame(frame);
   const dt=Math.min(.05,(now-last)/1000);last=now;
   if(!seen||$('hero').hidden){keys.clear();return}
+  if(Reader.isOpen&&!path){keys.clear();rest();return}
   if(keys.size){
     if(path){path=null;$('skip').hidden=true;say('')}close();
     yaw+=((keys.has('tl')?1:0)-(keys.has('tr')?1:0))*dt*1.9;
     const f=(keys.has('f')?1:0)-(keys.has('b')?1:0),s=(keys.has('r')?1:0)-(keys.has('l')?1:0),v=5.5*dt;
     const x=pos.x+(-Math.sin(yaw)*f+Math.cos(yaw)*s)*v,z=pos.z+(-Math.cos(yaw)*f-Math.sin(yaw)*s)*v;
+    if(walkable(x,pos.z))pos.x=x;if(walkable(pos.x,z))pos.z=z;
+  }
+  if(Math.abs(jx)>.12||Math.abs(jy)>.12){
+    if(path){path=null;$('skip').hidden=true;say('')}close();
+    yaw-=(Math.abs(jx)>.25?jx:0)*dt*1.8;const v=-jy*5.5*dt,x=pos.x-Math.sin(yaw)*v,z=pos.z-Math.cos(yaw)*v;
     if(walkable(x,pos.z))pos.x=x;if(walkable(pos.x,z))pos.z=z;
   }
   if(path)fly(dt);
@@ -336,13 +380,14 @@ function frame(now){
     const u=m.userData;
     if(m===held){
       const wide=stage.clientWidth>700;camera.updateMatrixWorld();camera.getWorldDirection(dir);right.setFromMatrixColumn(camera.matrixWorld,0);
-      want.copy(camera.position).addScaledVector(dir,wide?1.35:1.6).addScaledVector(right,wide?-.3:0);want.y+=wide?-.02:.2;
+      want.copy(camera.position).addScaledVector(dir,wide?1.3:1.55);
       m.position.lerp(want,k);m.rotation.y=turnTo(m.rotation.y,yaw-Math.PI/2+.18,k);m.rotation.z=0;
     }else if(!m.position.equals(u.home)){m.position.lerp(u.home,k);m.rotation.y=turnTo(m.rotation.y,u.turn,k);if(m.position.distanceTo(u.home)<.01){m.position.copy(u.home);m.rotation.y=u.turn}}
   }
   drawMap();renderer.render(scene,camera);
 }
-arrange();setInterval(arrange,1200);requestAnimationFrame(frame);
+arrange();setInterval(arrange,1200);
+document.fonts.load('700 40px Figtree').then(()=>{for(let i=0;i<signs.length;i+=2){const m=signs[i].material;m.map.dispose();m.map=signTex(AZ[signs[i].userData.letter])}dataKey=null;arrange()}).catch(()=>{});requestAnimationFrame(frame);
 addEventListener('hashchange',()=>{if(!$('hero').hidden){scrollTo(0,0);size()}});
 stage.classList.add('ready');
 window.hall={goBook:t=>{const m=meshes.find(m=>m.userData.book.title===t);m&&goBook(m)},state:()=>({x:pos.x,z:pos.z,yaw,books:meshes.length,filler:fill.count,held:held&&held.userData.book.title,flying:!!path})};

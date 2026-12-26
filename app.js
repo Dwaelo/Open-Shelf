@@ -142,61 +142,15 @@ $('reqForm').onsubmit=async e=>{
   catch(x){say('Your message was not sent. Try again.')}
   $('reqSend').disabled=false;
 };
-function closeBook(){token++;reading=null;pdf=null;if(book){book.destroy();book=null}$('epub').replaceChildren()}
-async function openBook(b){
-  closeBook();const t=token;reading=b.id;zoom=1;
-  $('rTitle').textContent=b.title;$('rMsg').textContent='Opening…';$('page').hidden=$('text').hidden=$('epub').hidden=$('pdfCtl').hidden=true;
-  try{
-    const url=fileUrl('books',b.file_path);
-    if(b.kind==='pdf'){
-      const doc=await pdfjsLib.getDocument({url,isEvalSupported:false}).promise;
-      if(t!==token)return;pdf=doc;pageNo=Math.min(Number(store.get('page-'+b.id))||1,pdf.numPages);
-      $('pdfCtl').hidden=$('page').hidden=false;await draw();
-    }else{
-      const res=await fetch(url);if(!res.ok)throw 0;
-      if(b.kind==='epub'){
-        const data=await res.arrayBuffer();if(t!==token)return;
-        $('epub').hidden=$('pdfCtl').hidden=false;$('count').textContent='';$('prev').disabled=$('next').disabled=false;
-        book=ePub(data);const view=book.renderTo('epub',{width:'100%',height:'100%'});
-        view.on('relocated',loc=>store.set('cfi-'+b.id,loc.start.cfi));
-        await view.display(store.get('cfi-'+b.id)||undefined);
-      }else{
-        const txt=await res.text();if(t!==token)return;
-        $('text').textContent=txt;$('text').hidden=false;$('text').style.fontSize='';
-        scrollTo(0,(Number(store.get('pos-'+b.id))||0)*document.body.scrollHeight);
-      }
-    }
-    $('rMsg').textContent='';
-  }catch(e){if(t===token)$('rMsg').textContent='This book could not be opened. Go back and try again.'}
-}
-let task=null;
-async function draw(){
-  if(!pdf)return;const doc=pdf,n=pageNo,p=await doc.getPage(n);if(doc!==pdf||n!==pageNo)return;
-  const cv=$('page'),base=p.getViewport({scale:1}),w=Math.min($('readView').clientWidth,800)*zoom,scale=w/base.width,r=Math.min(devicePixelRatio||1,2),v=p.getViewport({scale:scale*r});
-  if(task){task.cancel();await task.promise.catch(()=>{})}
-  if(doc!==pdf||n!==pageNo)return;
-  cv.width=v.width;cv.height=v.height;cv.style.width=w+'px';cv.style.maxWidth=zoom>1?'none':'100%';
-  task=p.render({canvasContext:cv.getContext('2d'),viewport:v});task.promise.catch(()=>{});
-  $('count').textContent=n+' / '+doc.numPages;$('prev').disabled=n<=1;$('next').disabled=n>=doc.numPages;store.set('page-'+reading,n);
-}
-const turn=d=>{if(book){d<0?book.rendition.prev():book.rendition.next();return}if(!pdf)return;const n=pageNo+d;if(n<1||n>pdf.numPages)return;pageNo=n;draw()};
-$('prev').onclick=()=>turn(-1);$('next').onclick=()=>turn(1);
-const size=d=>{zoom=Math.min(2,Math.max(.7,zoom+d));if(book)book.rendition.themes.fontSize(Math.round(zoom*100)+'%');else if(pdf)draw();else $('text').style.fontSize=zoom+'rem'};
-$('smaller').onclick=()=>size(-.15);$('bigger').onclick=()=>size(.15);
-addEventListener('keydown',e=>{if(!$('readView').hidden){if(e.key==='ArrowLeft')turn(-1);if(e.key==='ArrowRight')turn(1)}});
-addEventListener('scroll',()=>{if(!$('readView').hidden&&!$('text').hidden&&reading)store.set('pos-'+reading,scrollY/document.body.scrollHeight)},{passive:true});
-let rz;addEventListener('resize',()=>{clearTimeout(rz);rz=setTimeout(draw,200)});
-
 function route(){
-  const h=location.hash.slice(1),read=h.startsWith('read-'),bk=h.startsWith('book-'),up=h==='upload',au=h==='authors',req=h==='request',mine=h==='shelfme',sign=h==='signin';
+  const h=location.hash.slice(1),read=false,bk=h.startsWith('book-'),up=h==='upload',au=h==='authors',req=h==='request',mine=h==='shelfme',sign=h==='signin';
   $('signView').hidden=!sign;
   $('mineView').hidden=!mine;
-  $('libView').hidden=read||up||bk||au||req||mine||sign;$('upView').hidden=!up;$('readView').hidden=!read;$('bookView').hidden=!bk;$('auView').hidden=!au;$('reqView').hidden=!req;
+  $('libView').hidden=read||up||bk||au||req||mine||sign;$('upView').hidden=!up;$('bookView').hidden=!bk;$('auView').hidden=!au;$('reqView').hidden=!req;
   document.body.classList.toggle('reading',read);
   for(const [id,on] of [['navLib',!up&&!read&&!au&&!req&&!mine&&!sign],['navMine',mine],['navAu',au],['navReq',req],['navUp',up]])$(id).toggleAttribute('aria-current',on);
   $('hero').hidden=read||up||bk||au||req||mine||sign;
-  if(read){const id=h.slice(5),b=books.find(x=>x.id===id);if(b){if(reading!==id)openBook(b)}else{$('rTitle').textContent='';$('rMsg').textContent=loaded?'That book is no longer on the shelf.':'Loading…'}}
-  else closeBook();
+  if(h.startsWith('read-')){const b=books.find(x=>x.id===h.slice(5));if(b&&window.Reader&&Reader.current!==b.id)Reader.open(b,{onClose:()=>{if(location.hash.startsWith('#read-'))location.hash='library'}})}
   if(bk)showBook(books.find(x=>x.id===h.slice(5)));
   if(au)showAuthors();
   if(mine)showMine();

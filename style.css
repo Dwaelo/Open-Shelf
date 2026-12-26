@@ -134,3 +134,23 @@ body.immersive{overflow:hidden}body.immersive nav{display:none}
 .r-sheetfoot{display:flex;gap:8px;margin-top:10px}.r-sheetfoot button{flex:1;border-radius:999px;min-height:44px;background:rgb(255 255 255/.1);border-color:transparent;color:#fff}.r-sheetfoot .primary{flex:2;background:var(--accent);color:var(--on)}
 @media(max-width:700px){.r-panel{width:94vw;height:90vh;height:90dvh}#reader.big .r-panel{padding:4px}.r-head{flex-wrap:wrap;padding:2px}.r-name{flex:1 1 0;min-width:0;padding:3px 10px}.r-name strong{font-size:.92rem}.r-pick{margin-right:0;padding:6px 10px}.r-head .r-x{width:38px;min-height:38px}.r-acts{order:3}.r-text{inset:16px 16px 28px}.r-foot{gap:6px;padding-bottom:2px}.r-foot button{min-width:40px;padding:5px 10px;min-height:38px}.r-foot .r-where{min-width:0;font-size:.75rem;padding:5px 8px}}
 @media(max-width:700px){.r-acts .r-pg{display:none}.r-acts:not(:has(:not(.r-pg))){display:none}}
+
+/* a book listed from Open Library */
+#reader.info .r-pick,#reader.info .r-grow,#reader.info .r-foot,#reader.info .r-name{display:none}#reader.info .r-head{justify-content:flex-end}
+#reader.info .r-panel{width:min(720px,92vw);height:auto;max-height:90dvh}#reader.info .r-stage{flex:0 1 auto}
+.r-info{display:flex;gap:24px;padding:24px;background:#f7f1e3;color:#211a12;border-radius:14px;box-shadow:0 24px 60px rgb(0 0 0/.5);width:min(720px,92vw)}
+.r-art{position:relative;flex:none;width:190px;aspect-ratio:2/3;border-radius:6px;overflow:hidden;background:linear-gradient(140deg,#8c3a14,#4a1c0a);color:#fff3da;display:flex;align-items:center;justify-content:center;text-align:center;padding:14px;font-weight:700;align-self:flex-start}
+.r-art img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.r-facts{flex:1;min-width:0}.r-facts h2{margin:0 0 4px;font-size:1.6rem}.r-facts p{margin:0 0 12px}.r-why{color:#6d5f4b}
+.r-links{display:flex;flex-direction:column;gap:8px}.r-links .btn,.r-links button{text-align:center;text-decoration:none;border-radius:999px;min-height:44px;display:flex;align-items:center;justify-content:center;background:rgb(0 0 0/.06);border:1px solid rgb(0 0 0/.14);color:#211a12}.r-links .primary{background:var(--accent);color:var(--on);border-color:transparent}
+@media(max-width:700px){.r-info{flex-direction:column;align-items:center;text-align:center;gap:14px;padding:18px}.r-art{width:130px;align-self:center}.r-facts h2{font-size:1.3rem}}
+
+/* browse by genre */
+#genresBtn{position:absolute;left:12px;top:68px;z-index:3;background:rgb(24 17 12/.82);border-color:rgb(255 255 255/.14);border-radius:999px;color:#fff;padding:6px 16px;min-height:40px}
+#genres{position:absolute;left:12px;top:68px;bottom:56px;width:min(380px,calc(100% - 24px));z-index:7;display:flex;flex-direction:column;background:rgb(24 17 12/.97);border:1px solid rgb(255 255 255/.16);border-radius:20px;padding:12px;color:#fff;text-align:left}
+#genres[hidden]{display:none}.g-top{display:flex;justify-content:space-between;align-items:center;margin:0 0 8px;font-weight:600}
+.g-chips{display:flex;gap:6px;overflow-x:auto;flex:none;padding-bottom:8px;scrollbar-width:none}.g-chips button{flex:none;border-radius:999px;background:rgb(255 255 255/.08);border-color:transparent;color:#fff;font-size:.85rem;padding:6px 14px}.g-chips button.on{background:#f4ead6;color:#211a12}
+.g-list{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain}.g-list h4{margin:10px 6px 4px;font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:#cdbca0}
+.g-book{display:block;width:100%;text-align:left;background:none;border:0;border-bottom:1px solid #3a2718;border-radius:0;color:#fff;padding:9px 6px}.g-book small{display:block;color:#a99a83;font-size:.76rem}.g-book:hover,.g-book:focus-visible{background:#4a2a12}
+.g-note{margin:10px 6px;color:#a99a83;font-size:.85rem}
+@media(max-width:700px),(pointer:coarse){#genres{left:8px;right:8px;bottom:8px;top:64px;width:auto}}

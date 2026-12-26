@@ -27,3 +27,11 @@ Supabase's built-in email sender is heavily rate limited. Connect your own SMTP 
 
 ## Licence
 MIT. See `LICENSE`. It covers the code, not the books you upload.
+
+## Open Library
+
+On the live site the search bar also asks [Open Library](https://openlibrary.org/developers/api) for matching books, straight from the visitor's browser. These are listed with links to borrow or buy; no book files are copied.
+
+## OpenStax textbooks and genres
+
+`netlify/functions/openstax.mjs` lists OpenStax's current textbooks and passes their PDFs to the reader in small parts. They are Creative Commons works (most are CC BY-NC-SA): keep the credit, and do not charge for them or place them next to advertising without permission. The **Genres** menu lists these plus books from Open Library.

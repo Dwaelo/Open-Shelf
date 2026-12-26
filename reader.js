@@ -35,6 +35,10 @@ async function load(b){
     if(!res.ok)throw 0;
     return textSource(gutenberg(await res.text()));
   }
+  if(b.ox){
+    if(!PG)return missing('This textbook comes from OpenStax. It opens on your live website, not in this preview.');
+    return pdfSource(await textbook(b.ox));
+  }
   if(b.blocks)return textSource(b.blocks);
   const url=b.file_path?fileUrl('books',b.file_path):'/_blob/'+b.fileId;
   if(b.kind==='pdf')return pdfSource(await pdfjsLib.getDocument({url,isEvalSupported:false}).promise);
@@ -62,6 +66,19 @@ function chapters(blocks){
     if(body>250){blocks[i].h=true;blocks[i].chapter=label.replace(/\.$/,'');for(let k=i+1;k<j;k++)blocks[k].h=true;i=j-1}
   }
   return blocks;
+}
+// open a large PDF by asking for only the parts being looked at
+async function textbook(slug){
+  const url='/.netlify/functions/openstax?book='+encodeURIComponent(slug),STEP=2*1024*1024;
+  const part=async(from,to,extra='')=>{const r=await fetch(url+'&from='+from+'&to='+to+extra);if(!r.ok)throw 0;return r};
+  const{size}=await(await part(0,1,'&size=1')).json();
+  const range=new pdfjsLib.PDFDataRangeTransport(size,null);
+  range.requestDataRange=async(begin,end)=>{
+    const out=new Uint8Array(end-begin);
+    for(let at=begin;at<end;at+=STEP)out.set(new Uint8Array(await(await part(at,Math.min(end,at+STEP))).arrayBuffer()),at-begin);
+    range.onDataRange(begin,out);
+  };
+  return pdfjsLib.getDocument({range,rangeChunkSize:262144,disableAutoFetch:true,disableStream:true,isEvalSupported:false}).promise;
 }
 function paragraphs(text,md){
   return text.replace(/\r/g,'').split(/\n\s*\n/).map(p=>{const m=md&&p.match(/^#{1,4}\s+(.*)/);return{h:!!m,t:(m?m[1]:p).replace(/\s*\n\s*/g,' ').trim()}}).filter(x=>x.t);
@@ -139,7 +156,7 @@ function pdfSource(doc){
   }
   let outline=null;
   async function readOutline(){
-    const out=[],walk=async list=>{for(const o of list||[]){try{const d=typeof o.dest==='string'?await doc.getDestination(o.dest):o.dest;if(d)out.push({title:o.title,page:await doc.getPageIndex(d[0])})}catch(e){}if(out.length<500)await walk(o.items)}};
+    const out=[],walk=async(list,depth=0)=>{for(const o of list||[]){try{const d=typeof o.dest==='string'?await doc.getDestination(o.dest):o.dest;if(d)out.push({title:o.title,page:await doc.getPageIndex(d[0])})}catch(e){}if(depth<1&&out.length<500)await walk(o.items,depth+1)}};
     await walk(await doc.getOutline());return out.sort((a,b)=>a.page-b.page);
   }
   return{
@@ -266,7 +283,8 @@ async function openCover(t){
   busy=false;if(t===token)await show();
 }
 function buttons(){
-  acts.replaceChildren();if(!book||book.blocks)return;
+  acts.replaceChildren();if(!book||book.blocks||book.ol)return;
+  if(book.ox){const a=h('a','btn','OpenStax · '+(book.license||'Creative Commons'));a.href='https://openstax.org/details/books/'+encodeURIComponent(book.ox);a.target='_blank';a.rel='noopener';a.title='Free at openstax.org';acts.append(a);return}
   if(book.pg||book.sample){
     if(book.missing)acts.append(btn('primary','Request this book','',()=>{document.getElementById('reqTitle').value=book.title;document.getElementById('reqText').value=book.author;close();location.hash='request'}));
     else{const a=h('a','btn r-pg','Project Gutenberg');a.href='https://www.gutenberg.org/'+(book.pg?'ebooks/'+book.pg:'');a.target='_blank';a.rel='noopener';acts.append(a)}
@@ -279,9 +297,22 @@ function buttons(){
       if(r.ok)downloads.save({filename:(book.title.replace(/[^\p{L}\p{N} ._-]+/gu,'').trim().slice(0,80)||'book')+'.'+(book.kind||'txt'),data:await r.blob()}).catch(()=>{})}));
   }else if(book.file_path){const a=h('a','btn','Download');a.href=fileUrl('books',book.file_path,{download:(book.title.replace(/[^\p{L}\p{N} ._-]+/gu,'').trim().slice(0,80)||'book')+'.'+book.kind});acts.append(a)}
 }
+// a book we list but do not hold: show what it is and where to get it
+function about(b){
+  const card=h('div','r-info'),art=h('div','r-art'),text=h('div','r-facts'),links=h('div','r-links');
+  art.append(h('span','',b.title));
+  if(b.cover){const img=h('img');img.alt='Cover of '+b.title;img.onerror=()=>img.remove();img.src='https://covers.openlibrary.org/b/id/'+encodeURIComponent(b.cover)+'-L.jpg';art.append(img)}
+  const link=(label,href,cls)=>{const a=h('a','btn'+(cls?' '+cls:''),label);a.href=href;a.target='_blank';a.rel='noopener';links.append(a)};
+  link(b.access==='public'?'Read free on Open Library':b.access==='borrowable'?'Borrow on Open Library':'See it on Open Library','https://openlibrary.org/works/'+encodeURIComponent(b.ol),'primary');
+  link('Find a copy to buy','https://www.google.com/search?tbm=bks&q='+encodeURIComponent(b.title+' '+b.author));
+  links.append(btn('','Ask us to add it','',()=>{document.getElementById('reqTitle').value=b.title;document.getElementById('reqText').value=b.author;close();location.hash='request'}));
+  text.append(h('h2','',b.title),h('p','',b.author+(b.year?' · first published '+b.year:'')),h('p','r-why','This book is not on our shelves to read here. You can get it from these places.'),links);
+  card.append(art,text);bookEl.style.width=bookEl.style.height='';bookEl.classList.remove('spread');bookEl.replaceChildren(card);
+}
 async function open(b,opts={}){
   const t=++token;back=root.hidden?document.activeElement:back;book=b;src=null;busy=false;zoom=baseZoom();pos=0;anchor=null;closeWheel();pick.textContent='Pages ▾';done=opts.onClose||null;opened=location.hash;
-  root.hidden=false;document.body.classList.add('reading');title.textContent=b.title;by.textContent=b.author||'';bookEl.replaceChildren();where.textContent='';prev.disabled=next.disabled=true;note.textContent='Opening…';buttons();shut.focus({preventScroll:true});
+  root.hidden=false;document.body.classList.add('reading');root.classList.toggle('info',!!b.ol);title.textContent=b.title;by.textContent=b.author||'';bookEl.replaceChildren();where.textContent='';prev.disabled=next.disabled=true;note.textContent='Opening…';buttons();shut.focus({preventScroll:true});
+  if(b.ol){note.textContent='';return about(b)}
   try{
     const s=await load(b);if(t!==token)return;
     if(s.pdf){const v=(await s.pdf.getPage(1)).getViewport({scale:1});s.aspect=v.width/v.height}

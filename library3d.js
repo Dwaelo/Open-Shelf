@@ -1,4 +1,4 @@
-// Open Shelf: a first-person library. Books are arranged by author surname, A to Z.
+// Open Shelf: a first-person library. Books are arranged by title, A to Z.
 (()=>{
 const $=id=>document.getElementById(id),stage=$('hall');
 if(!stage)return;
@@ -10,7 +10,7 @@ const SAMPLES=true;
 const CLASSICS=`Aesop|Fables;Alcott, Louisa May|Little Women;Alighieri, Dante|The Divine Comedy;Aristotle|Nicomachean Ethics;Aurelius, Marcus|Meditations;Austen, Jane|Pride and Prejudice;Austen, Jane|Emma;Barrie, J. M.|Peter Pan;Baum, L. Frank|The Wizard of Oz;Brontë, Charlotte|Jane Eyre;Brontë, Emily|Wuthering Heights;Bunyan, John|The Pilgrim's Progress;Burnett, Frances Hodgson|The Secret Garden;Carroll, Lewis|Alice in Wonderland;Cervantes, Miguel de|Don Quixote;Chaucer, Geoffrey|The Canterbury Tales;Chekhov, Anton|The Lady with the Dog;Confucius|The Analects;Conrad, Joseph|Heart of Darkness;Darwin, Charles|On the Origin of Species;Defoe, Daniel|Robinson Crusoe;Descartes, René|Meditations on First Philosophy;Dickens, Charles|Great Expectations;Dickens, Charles|A Tale of Two Cities;Dostoevsky, Fyodor|Crime and Punishment;Douglass, Frederick|Narrative of a Life;Doyle, Arthur Conan|Sherlock Holmes;Du Bois, W. E. B.|The Souls of Black Folk;Dumas, Alexandre|The Count of Monte Cristo;Eliot, George|Middlemarch;Emerson, Ralph Waldo|Essays;Epictetus|The Enchiridion;Equiano, Olaudah|The Interesting Narrative;Flaubert, Gustave|Madame Bovary;Franklin, Benjamin|Autobiography;Freud, Sigmund|The Interpretation of Dreams;Gaskell, Elizabeth|North and South;Gibbon, Edward|Decline and Fall of Rome;Goethe, Johann Wolfgang von|Faust;Grimm, Brothers|Fairy Tales;Hardy, Thomas|Tess of the d'Urbervilles;Hawthorne, Nathaniel|The Scarlet Letter;Herodotus|The Histories;Homer|The Iliad;Homer|The Odyssey;Hugo, Victor|Les Misérables;Hume, David|A Treatise of Human Nature;Ibsen, Henrik|A Doll's House;Irving, Washington|The Sketch Book;James, Henry|The Portrait of a Lady;James, William|Pragmatism;Jerome, Jerome K.|Three Men in a Boat;Joyce, James|Dubliners;Kafka, Franz|The Metamorphosis;Kant, Immanuel|Critique of Pure Reason;Keats, John|Poems;Khayyam, Omar|The Rubaiyat;Kipling, Rudyard|The Jungle Book;Lao Tzu|Tao Te Ching;Locke, John|Two Treatises of Government;London, Jack|The Call of the Wild;Lucretius|On the Nature of Things;Machiavelli, Niccolò|The Prince;Melville, Herman|Moby-Dick;Mill, John Stuart|On Liberty;Milton, John|Paradise Lost;Montaigne, Michel de|Essays;Montgomery, L. M.|Anne of Green Gables;Nesbit, E.|The Railway Children;Newton, Isaac|Principia;Nietzsche, Friedrich|Thus Spoke Zarathustra;Nightingale, Florence|Notes on Nursing;Orczy, Baroness|The Scarlet Pimpernel;Ovid|Metamorphoses;Owen, Wilfred|Poems;Paine, Thomas|Common Sense;Plato|The Republic;Poe, Edgar Allan|Tales of Mystery;Pushkin, Alexander|Eugene Onegin;Quiller-Couch, Arthur|On the Art of Writing;Quincey, Thomas De|Confessions of an Opium-Eater;Rousseau, Jean-Jacques|The Social Contract;Rumi|The Masnavi;Ruskin, John|Unto This Last;Seneca|Letters from a Stoic;Shakespeare, William|Hamlet;Shakespeare, William|Sonnets;Shelley, Mary|Frankenstein;Smith, Adam|The Wealth of Nations;Stevenson, Robert Louis|Treasure Island;Stoker, Bram|Dracula;Sun Tzu|The Art of War;Swift, Jonathan|Gulliver's Travels;Thoreau, Henry David|Walden;Tolstoy, Leo|War and Peace;Tolstoy, Leo|Anna Karenina;Twain, Mark|Huckleberry Finn;Unamuno, Miguel de|Mist;Undset, Sigrid|Kristin Lavransdatter;Verne, Jules|Around the World in Eighty Days;Verne, Jules|Twenty Thousand Leagues;Virgil|The Aeneid;Voltaire|Candide;Washington, Booker T.|Up from Slavery;Wells, H. G.|The Time Machine;Wharton, Edith|The Age of Innocence;Wilde, Oscar|The Picture of Dorian Gray;Wollstonecraft, Mary|A Vindication of the Rights of Woman;Woolf, Virginia|Mrs Dalloway;Xenophon|Anabasis;Yeats, W. B.|Poems;Yonge, Charlotte|The Daisy Chain;Zitkala-Ša|American Indian Stories;Zola, Émile|Germinal`
  .split(';').map(s=>{const [a,t]=s.split('|'),[last,first]=a.split(', ');return{title:t,author:first?first+' '+last:last,sort:last,sample:true,id:'s-'+t+last}});
 
-const GUIDE={id:'guide',title:'Welcome to Open Shelf',author:'Open Shelf',sort:'Open',blocks:[{h:true,t:'Welcome'},{t:'This is a book you can flip through. Tap the right page, swipe, or press the arrow keys to turn it. Tap the left page to go back.'},{h:true,t:'Finding a book'},{t:'Search by title or author and you will be walked to the shelf. Authors are arranged from A to Z: A to M on one side of the hall, N to Z on the other.'},{h:true,t:'Walking about'},{t:'On a computer, use the arrow keys or W A S D and drag to look around. On a phone, push the round control to walk, drag to look, or tap the floor to go there.'},{h:true,t:'Your own shelf'},{t:'Sign in to keep favourites, save books for later and mark the ones you have finished. The library remembers your page on this device.'},{h:true,t:'Missing something?'},{t:'Ask for it from the Request page. Happy reading.'}]};
+const GUIDE={id:'guide',title:'Welcome to Open Shelf',author:'Open Shelf',blocks:[{h:true,t:'Welcome'},{t:'This is a book you can flip through. Tap the right page, swipe, or press the arrow keys to turn it. Tap the left page to go back.'},{h:true,t:'Finding a book'},{t:'Search by title or author and you will be walked to the shelf. Books are arranged by title from A to Z: A to M on one side of the hall, N to Z on the other. A, An and The at the start of a title are skipped.'},{h:true,t:'Walking about'},{t:'On a computer, use the arrow keys or W A S D and drag to look around. On a phone, push the round control to walk, drag to look, or tap the floor to go there.'},{h:true,t:'Your own shelf'},{t:'Sign in to keep favourites, save books for later and mark the ones you have finished. The library remembers your page on this device.'},{h:true,t:'Missing something?'},{t:'Ask for it from the Request page. Happy reading.'}]};
 // Gutenberg books need the site's own server function, so they are off in the preview
 window.GUTENBERG=window.CONFIG&&window.CONFIG.url?'/.netlify/functions/gutenberg':'';
 const T=THREE,L=6.4,BAYS=13,END=-BAYS*L,EYE=2.3,AZ='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
@@ -167,9 +167,11 @@ function fillBooks(reserved){
   scene.add(fill);
 }
 
-// real and example books, placed by author
+// real and example books, placed by title
 const surname=b=>{if(b.sort)return b.sort;const a=String(b.author||'').trim();return a.includes(',')?a.split(',')[0]:a.split(/\s+/).pop()||b.title};
-const letterOf=b=>{const c=surname(b).normalize('NFD').toUpperCase().match(/[A-Z]/);return c?AZ.indexOf(c[0]):0};
+// as libraries do, "The Time Machine" is filed under T for Time
+const shelfName=b=>String(b.title||'').trim().replace(/^(the|an?)\s+(?=\S)/i,'');
+const letterOf=b=>{const c=shelfName(b).normalize('NFD').toUpperCase().match(/[A-Z]/);return c?AZ.indexOf(c[0]):0};
 const coverURL=b=>b.coverId&&/^[\w-]+$/.test(b.coverId)?'/_blob/'+b.coverId:b.cover_path&&typeof fileUrl==='function'?fileUrl('covers',b.cover_path):'';
 function wrap(g,text,x,y,max,lh){let line='';for(const word of text.split(/\s+/)){if(line&&g.measureText(line+' '+word).width>max){g.fillText(line,x,y);y+=lh;line=word}else line=line?line+' '+word:word}g.fillText(line,x,y);return y}
 function spineFor(b,col){return tex(96,448,(g,w,h)=>{g.fillStyle=col;g.fillRect(0,0,w,h);g.fillStyle='#f3cf7e';for(const y of [14,28,h-34,h-20])g.fillRect(0,y,w,6);
@@ -202,7 +204,7 @@ function arrange(){
   const have=new Set(real.map(b=>b.title.toLowerCase()));
   catalog=[GUIDE,...real,...(SAMPLES?CLASSICS.filter(b=>!have.has(b.title.toLowerCase())):[]),...found];
   reserved={};used={};
-  [...catalog].sort((a,b)=>surname(a).localeCompare(surname(b))||a.title.localeCompare(b.title)).forEach(place);
+  [...catalog].sort((a,b)=>shelfName(a).localeCompare(shelfName(b))).forEach(place);
   fillBooks(reserved);search();
 }
 
@@ -263,11 +265,20 @@ $('skip').onclick=()=>{if(path)path.t=.999};
 let asked=0,timer=null;
 function option(title,sub,onclick){const e=document.createElement('button'),s=document.createElement('small');e.type='button';e.textContent=title;s.textContent=sub;e.append(s);e.onclick=onclick;return e}
 const note=t=>{const p=document.createElement('p');p.textContent=t;return p};
+const lastName=a=>String(a||'').split(' ').pop().toLowerCase();
 function shelve(g){
-  const same=meshes.find(m=>{const b=m.userData.book;return b.title.toLowerCase()===g.title.toLowerCase()&&surname(b).toLowerCase()===g.author.split(' ').pop().toLowerCase()});
-  if(same){if(same.userData.book.sample)same.userData.book.pg=g.id;return same}
-  const b={id:'pg-'+g.id,pg:g.id,title:g.title,author:g.author,language:g.language};
+  const same=meshes.find(m=>{const b=m.userData.book;return b.title.toLowerCase()===g.title.toLowerCase()&&surname(b).toLowerCase()===lastName(g.author)});
+  if(same){if(g.id&&same.userData.book.sample)same.userData.book.pg=g.id;return same}
+  const b=g.ox?{id:'ox-'+g.ox,ox:g.ox,title:g.title,author:g.author,license:g.license}:g.ol?{id:'ol-'+g.ol,ol:g.ol,title:g.title,author:g.author,year:g.year,cover:g.cover,access:g.access}:{id:'pg-'+g.id,pg:g.id,title:g.title,author:g.author,language:g.language};
   found.push(b);catalog.push(b);const m=place(b);fillBooks(reserved);return m;
+}
+// Open Library's catalogue: every book they list, free to read or not
+async function openLibrary(q){
+  const live=window.GUTENBERG;
+  if(!live)return(window.OL_SAMPLES||[]).filter(g=>q.split(/\s+/).every(w=>(g.title+' '+g.author).toLowerCase().includes(w)));
+  const res=await fetch('https://openlibrary.org/search.json?limit=8&fields=key,title,author_name,first_publish_year,cover_i,ebook_access&q='+encodeURIComponent(q));
+  if(!res.ok)throw 0;
+  return(await res.json()).docs.filter(d=>d.title&&d.key).map(d=>({ol:d.key.replace('/works/',''),title:d.title,author:(d.author_name||[])[0]||'Unknown author',year:d.first_publish_year,cover:d.cover_i,access:d.ebook_access}));
 }
 function search(){
   const q=$('find').value.trim().toLowerCase(),box=$('results');
@@ -278,16 +289,23 @@ function search(){
   box.replaceChildren(...hits.map(m=>{const b=m.userData.book;return option(b.title,(b.author||'Unknown author')+' · Section '+AZ[m.userData.letter],()=>{$('find').value=b.title;goBook(m)})}));
   box.hidden=false;
   const PG=window.GUTENBERG;
-  if(!PG||q.length<3){if(!hits.length)box.append(note(PG?'Keep typing…':'No book found. You can request it from the Request page.'));return}
-  const wait=note('Searching Project Gutenberg…');box.append(wait);
+  if(q.length<3){if(!hits.length)box.append(note('Keep typing…'));return}
+  const wait=note('Searching more books…');box.append(wait);
   timer=setTimeout(async()=>{
-    try{
-      const res=await fetch(PG+'?q='+encodeURIComponent(q));if(!res.ok)throw 0;const list=await res.json();if(mine!==asked)return;
-      const seen=new Set(hits.map(m=>m.userData.book.title.toLowerCase()+m.userData.book.author)),more=list.filter(g=>!seen.has(g.title.toLowerCase()+g.author));
-      wait.remove();
-      box.append(...more.map(g=>option(g.title,g.author+' · Project Gutenberg'+(g.language==='en'?'':' · '+g.language),()=>{$('find').value=g.title;goBook(shelve(g))})));
-      if(!hits.length&&!more.length)box.append(note('No book found. You can request it from the Request page.'));
-    }catch(e){if(mine===asked)wait.textContent='Gutenberg search is not available right now.'}
+    const key=g=>g.title.toLowerCase()+'|'+lastName(g.author),seen=new Set(hits.map(m=>key(m.userData.book)));
+    const add=(list,label,max)=>{const more=list.filter(g=>!seen.has(key(g))&&seen.add(key(g))).slice(0,max);
+      wait.before(...more.map(g=>option(g.title,g.author+' · '+label(g),()=>{$('find').value=g.title;goBook(shelve(g))})));return more.length};
+    const free=PG?fetch(PG+'?q='+encodeURIComponent(q)).then(r=>{if(!r.ok)throw 0;return r.json()}):Promise.resolve([]),listed=openLibrary(q);
+    free.catch(()=>{});listed.catch(()=>{});
+    let n=hits.length,failed=0;
+    // free textbooks from OpenStax
+    try{const list=await(window.textbooks?window.textbooks():[]);if(mine!==asked)return;
+      n+=add(list.filter(b=>q.split(/\s+/).every(w=>b.title.toLowerCase().includes(w))).map(b=>({ox:b.slug,title:b.title,author:'OpenStax',license:b.license})),()=>'Free textbook',5)}catch(e){failed++}
+    try{const list=await free;if(mine!==asked)return;n+=add(list,g=>'Free on Project Gutenberg'+(g.language==='en'?'':' · '+g.language),6)}catch(e){failed++}
+    try{const list=await listed;if(mine!==asked)return;n+=add(list,g=>(g.access==='public'?'Free on':g.access==='borrowable'?'Borrow on':'Listed on')+' Open Library',5)}catch(e){failed++}
+    if(mine!==asked)return;wait.remove();
+    if(failed)box.append(note('Some of the search is not available right now.'));
+    else if(!n)box.append(note('No book found. You can request it from the Request page.'));
   },450);
 }
 $('find').oninput=$('find').onfocus=search;
@@ -390,5 +408,5 @@ arrange();setInterval(arrange,1200);
 document.fonts.load('700 40px Figtree').then(()=>{for(let i=0;i<signs.length;i+=2){const m=signs[i].material;m.map.dispose();m.map=signTex(AZ[signs[i].userData.letter])}dataKey=null;arrange()}).catch(()=>{});requestAnimationFrame(frame);
 addEventListener('hashchange',()=>{if(!$('hero').hidden){scrollTo(0,0);size()}});
 stage.classList.add('ready');
-window.hall={goBook:t=>{const m=meshes.find(m=>m.userData.book.title===t);m&&goBook(m)},state:()=>({x:pos.x,z:pos.z,yaw,books:meshes.length,filler:fill.count,held:held&&held.userData.book.title,flying:!!path})};
+window.hall={add:g=>goBook(shelve(g)),goBook:t=>{const m=meshes.find(m=>m.userData.book.title===t);m&&goBook(m)},state:()=>({x:pos.x,z:pos.z,yaw,books:meshes.length,filler:fill.count,held:held&&held.userData.book.title,flying:!!path})};
 })();

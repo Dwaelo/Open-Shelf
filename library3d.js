@@ -52,6 +52,7 @@ vault.rotation.x=-Math.PI/2;vault.scale.z=.5;vault.position.set(0,10.6,END/2+2);
 for(const s of [-1,1])box(.4,11,-END+20,s*13.75,5.5,END/2+2,dark);
 for(let k=0;k<=BAYS;k++){const rib=new T.Mesh(new T.TorusGeometry(13.3,.22,6,40,Math.PI),wood);rib.scale.y=.5;rib.position.set(0,10.6,-k*L);scene.add(rib)}
 
+const blockers=[]; // posts and walkways that stand in front of shelves
 // bookcases: a "face" is a wall of shelves. o = origin of its left end, u = direction along it, n = direction it faces
 const faces=[],ROWS=[.3,1.2,2.1,3,3.9,4.8];
 function face(ox,oz,ux,uz,nx,nz,width,rows,info){faces.push({ox,oz,ux,uz,nx,nz,width,rows,...info})}
@@ -62,7 +63,7 @@ for(const s of [-1,1]){
     for(const y of [.14,1.1,2,2.9,3.8,4.7,5.65])box(8,.09,1,s*9,y,z);
     for(const x of [5.05,7.7,10.35,12.95])box(.12,5.9,1.02,s*x,2.95,z);
     box(8.3,.35,1.25,s*9,5.95,z);box(8.1,.12,1.1,s*9,.06,z,dark);
-    box(.62,10.8,1.3,s*5,5.4,z);box(.8,.35,1.45,s*5,6.15,z,dark);box(.8,.5,1.45,s*5,.25,z,dark);box(.66,.12,1.34,s*5,10,z,brass);
+    blockers.push(box(.62,10.8,1.3,s*5,5.4,z));box(.8,.35,1.45,s*5,6.15,z,dark);box(.8,.5,1.45,s*5,.25,z,dark);box(.66,.12,1.34,s*5,10,z,brass);
   }
   for(let i=0;i<BAYS;i++){
     const bay=(s<0?0:13)+i,near=-i*L-.5,far=-(i+1)*L+.5,x0=s<0?-12.9:5.1;
@@ -78,7 +79,7 @@ for(const s of [-1,1]){
   face(x0,.5,1,0,0,1,7.8,ROWS,{});face(x0,END-.5,1,0,0,-1,7.8,ROWS,{});
   face(s*13.5,9.6,0,-1,-s,0,8.8,ROWS,{});
   for(const y of [.14,1.1,2,2.9,3.8,4.7,5.65])box(.55,.09,8.9,s*13.35,y,5.2);
-  box(2.2,.22,-END,s*12.3,6.42,END/2,dark);                  // gallery walkway and railing
+  blockers.push(box(2.2,.22,-END,s*12.3,6.42,END/2,dark));                  // gallery walkway and railing
   box(.09,.09,-END,s*11.25,7.55,END/2,brass);
   for(let z=-.4;z>END;z-=.8)box(.05,1.05,.05,s*11.25,7,z,brass);
 }
@@ -143,8 +144,10 @@ for(let i=0;i<26;i++){
 const spineTex=tex(64,256,(g,w,h)=>{g.fillStyle='#e8e0d4';g.fillRect(0,0,w,h);const s=g.createLinearGradient(0,0,w,0);s.addColorStop(0,'rgba(0,0,0,.55)');s.addColorStop(.3,'rgba(0,0,0,0)');s.addColorStop(.75,'rgba(0,0,0,.05)');s.addColorStop(1,'rgba(0,0,0,.6)');g.fillStyle=s;g.fillRect(0,0,w,h);
   g.fillStyle='#e9b85c';for(const y of [18,30,206,222])g.fillRect(0,y,w,5);g.fillStyle='rgba(60,30,10,.55)';g.fillRect(8,54,48,70);g.fillStyle='#e9b85c';for(let y=66;y<116;y+=14)g.fillRect(15,y,34,4)});
 const HUES=['#8c2f1c','#5e1f17','#23503d','#1f3c5c','#7a5420','#5a2440','#a5702c','#3c2a1e','#2f5a5e','#9b8259','#6e3b1d','#404a22'];
-let fill=null;
+let fill=null,spines=[],shelfRows=[];
 function fillBooks(reserved){
+  dropPulled();spines=[];shelfRows=faces.map(f=>f.rows.map(()=>[]));
+  const counted=Array(26).fill(0);
   if(fill){scene.remove(fill);fill.geometry.dispose()}
   seed=99;const list=[];
   faces.forEach((f,fi)=>f.rows.forEach((y,ri)=>{
@@ -152,7 +155,13 @@ function fillBooks(reserved){
     while(u<f.width-.2){
       const w=.09+rnd()*.11,h=.5+rnd()*.28;
       const clash=(reserved[fi+':'+ri]||[]).some(c=>u+w>c-.14&&u<c+.14);
-      if(!clash&&rnd()>.025)list.push([f,u+w/2,y,w,h,rnd()]);
+      if(!clash&&rnd()>.025){
+        // every spine is a book: it is filed under its section's letter and numbered along the shelf
+        const mz=f.oz+f.uz*f.width/2,mx=f.ox+f.ux*f.width/2,letter=f.bay??(mx<0?0:13)+Math.min(BAYS-1,Math.max(0,Math.floor(-mz/L)));
+        const sp={f,i:list.length,u0:u,u1:u+w,w,h,y,letter,k:counted[letter]++};
+        spines.push(sp);shelfRows[fi][ri].push(sp);
+        list.push([f,u+w/2,y,w,h,rnd()]);
+      }
       u+=clash?.05:w+.008;
     }
   }));
@@ -163,8 +172,71 @@ function fillBooks(reserved){
     o.position.set(f.ox+f.ux*u-f.nx*(deep/2+.03*r),y+h/2,f.oz+f.uz*u-f.nz*(deep/2+.03*r));
     o.rotation.y=Math.atan2(f.nx,f.nz);o.scale.set(w,h,deep);o.updateMatrix();fill.setMatrixAt(i,o.matrix);
     fill.setColorAt(i,c.set(HUES[(r*997|0)%HUES.length]).multiplyScalar(.75+r*.6));
+    Object.assign(spines[i],{deep,colour:'#'+c.getHexString(),home:o.position.clone(),turn:o.rotation.y,matrix:o.matrix.clone()});
   });
   scene.add(fill);
+}
+
+// which book each spine is. A section's titles are fetched the first time you come near it.
+const shelfLists={},loading={};
+function need(l){
+  if(shelfLists[l])return Promise.resolve(shelfLists[l]);
+  if(loading[l])return loading[l];
+  const live=window.GUTENBERG;
+  const get=live?fetch(live+'?shelf='+AZ[l]).then(r=>{if(!r.ok)throw 0;return r.json()}).then(rows=>rows.map(([id,title,author,language])=>({id:'pg-'+id,pg:id,title,author,language})))
+    // the preview cannot reach Gutenberg, so it repeats the example titles
+    :Promise.resolve().then(()=>{const own=CLASSICS.filter(b=>letterOf(b)===l);return own.length?own:CLASSICS});
+  return loading[l]=get.then(list=>{if(!list.length)throw 0;return shelfLists[l]=[...list].sort((a,b)=>shelfName(a).localeCompare(shelfName(b)))})
+    .finally(()=>delete loading[l]);
+}
+const bookOn=sp=>{const list=shelfLists[sp.letter];return list&&list[sp.k%list.length]};
+
+// the spine under the pointer, worked out from the shelf it crosses
+function spineAt(){
+  const o=ray.ray.origin,d=ray.ray.direction;let best=null,near=1e9;
+  for(let fi=0;fi<faces.length;fi++){
+    const f=faces[fi],facing=d.x*f.nx+d.z*f.nz;if(facing>-1e-5)continue;
+    const t=((f.ox-o.x)*f.nx+(f.oz-o.z)*f.nz)/facing;if(t<=0||t>=near)continue;
+    const u=(o.x+d.x*t-f.ox)*f.ux+(o.z+d.z*t-f.oz)*f.uz,y=o.y+d.y*t;
+    if(u<0||u>f.width||y<f.rows[0]||y>f.rows[f.rows.length-1]+.9)continue;
+    near=t;best={fi,u,y};
+  }
+  if(!best)return null;
+  let ri=faces[best.fi].rows.length-1;while(ri>0&&faces[best.fi].rows[ri]>best.y)ri--;
+  const sp=shelfRows[best.fi][ri].find(q=>best.u>=q.u0&&best.u<=q.u1&&best.y<=q.y+q.h);
+  return sp?{sp,distance:near}:null;
+}
+
+// a clicked spine becomes a book of its own until it is put back
+let pulled=[],pending=null;
+const gone=new T.Matrix4().makeScale(0,0,0);
+function pull(sp,b){
+  const already=pulled.find(m=>m.userData.spine===sp);if(already)return already;
+  const lea=new T.MeshLambertMaterial({color:sp.colour});
+  const spine=new T.MeshLambertMaterial({map:spineFor(b,sp.colour),emissive:'#332211'}),cover=new T.MeshLambertMaterial({map:coverFor(b,sp.colour),emissive:'#2a1c10'});
+  const m=new T.Mesh(bookGeo,[cover,lea,pages,lea,spine,pages]);
+  const rest=new T.Vector3(sp.w/.17,sp.h/.78,sp.deep/.5);
+  m.position.copy(sp.home);m.rotation.y=sp.turn;m.scale.copy(rest);
+  m.userData={book:b,letter:sp.letter,n:{x:sp.f.nx,z:sp.f.nz},home:sp.home.clone(),turn:sp.turn,rest,spine:sp};
+  fill.setMatrixAt(sp.i,gone);fill.instanceMatrix.needsUpdate=true;
+  scene.add(m);pulled.push(m);return m;
+}
+function unpull(m){
+  const sp=m.userData.spine;fill.setMatrixAt(sp.i,sp.matrix);fill.instanceMatrix.needsUpdate=true;
+  scene.remove(m);for(const x of new Set(m.material))if(x!==pages){x.map&&x.map.dispose();x.dispose()}
+}
+function dropPulled(){for(const m of pulled){if(held===m)held=null;unpull(m)}pulled=[];pending=null}
+function choose(sp,distance){
+  const open=()=>{
+    const b=bookOn(sp);if(!b)return;
+    const m=pull(sp,b),u=m.userData,f=sp.f;
+    // walk over to a far shelf; high and end-wall books simply float down to you
+    if(distance<4.5||sp.y>5.5||f.oz>0&&f.ux||f.oz<END&&f.ux)return take(m);
+    pending=m;goBook(m);
+  };
+  if(bookOn(sp))return open();
+  say('Finding that book…');
+  need(sp.letter).then(()=>{say('');open()},()=>say('Could not load this shelf just now. Try again in a moment.'));
 }
 
 // real and example books, placed by title
@@ -192,7 +264,7 @@ function place(b){
     const spine=new T.MeshLambertMaterial({map:spineFor(b,colour),emissive:'#332211'}),cover=new T.MeshLambertMaterial({map:coverFor(b,colour),emissive:'#2a1c10'});
     const m=new T.Mesh(bookGeo,[cover,leather[colour],pages,leather[colour],spine,pages]);
     m.position.set(f.ox+f.ux*u-f.nx*.19,f.rows[ri]+.4,f.oz+f.nz*-.19);m.rotation.y=f.nz>0?0:Math.PI;
-    m.userData={book:b,letter:bay,face:side,home:m.position.clone(),turn:m.rotation.y,u};
+    m.userData={book:b,letter:bay,n:{x:f.nx,z:f.nz},home:m.position.clone(),turn:m.rotation.y,u};
     scene.add(m);meshes.push(m);
     return m;
 }
@@ -245,10 +317,9 @@ function goLetter(i){
   go(s*6,-(i%13+.5)*L,0,.05,()=>say('Section '+AZ[i]+'. Look along the shelves on both sides.'));
 }
 function goBook(m){
-  const u=m.userData,h=u.home,far=u.face==='far';$('results').hidden=true;$('find').blur();
+  const u=m.userData,h=u.home;$('results').hidden=true;$('find').blur();
   say('Walking to section '+AZ[u.letter]+'…');
-  const z=far?h.z+1.9:h.z-1.9;
-  go(h.x,z,far?0:Math.PI,Math.atan2(h.y-EYE,2),()=>take(m));
+  go(h.x+u.n.x*1.9,h.z+u.n.z*1.9,Math.atan2(u.n.x,u.n.z),Math.atan2(h.y-EYE,2),()=>take(m));
 }
 function take(m){
   if(held===m&&Reader.isOpen)return;
@@ -326,17 +397,24 @@ map.onclick=e=>{const r=map.getBoundingClientRect(),x=(e.clientX-r.left)/r.width
 // looking around, tapping books and the floor
 const cv=$('hallCanvas'),ray=new T.Raycaster(),ndc=new T.Vector2();let drag=null;
 function pick(e,list){const r=cv.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ndc,camera);return ray.intersectObjects(list)[0]}
+// whatever is under the pointer: a book, a sign, the floor, or nothing
+function under(e){
+  const hit=pick(e,[...pulled,...meshes,...signs,floor,rug,...blockers]),shelf=spineAt();
+  if(shelf&&(!hit||shelf.distance<hit.distance))return shelf;
+  return hit;
+}
 cv.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,moved:0};cv.setPointerCapture(e.pointerId);$('results').hidden=true;$('find').blur();cv.focus({preventScroll:true})};
 cv.onpointermove=e=>{
-  if(!drag){if(e.pointerType==='mouse'){const h=pick(e,meshes);cv.style.cursor=h?'pointer':'grab';$('tip').hidden=!h;if(h){$('tip').textContent=h.object.userData.book.title;const r=stage.getBoundingClientRect();$('tip').style.left=e.clientX-r.left+'px';$('tip').style.top=e.clientY-r.top+'px'}}return}
+  if(!drag){if(e.pointerType==='mouse'){let h=under(e);if(h&&!h.sp&&!h.object.userData.book)h=null;cv.style.cursor=h?'pointer':'grab';$('tip').hidden=!h;if(h){if(h.sp&&!bookOn(h.sp))need(h.sp.letter).catch(()=>{});$('tip').textContent=h.sp?bookOn(h.sp)?.title||'Loading this shelf…':h.object.userData.book.title;const r=stage.getBoundingClientRect();$('tip').style.left=e.clientX-r.left+'px';$('tip').style.top=e.clientY-r.top+'px'}}return}
   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;drag.moved+=Math.abs(dx)+Math.abs(dy);
   if(drag.moved>6){if(path){path=null;$('skip').hidden=true;say('')}yaw+=dx*.005;pitch=Math.max(-.8,Math.min(.9,pitch+dy*.004));$('tip').hidden=true}
 };
 cv.onpointercancel=()=>drag=null;
 cv.onpointerup=e=>{
   const d=drag;drag=null;if(!d||d.moved>6)return;
-  const hit=pick(e,[...meshes,...signs,floor,rug,fill]);if(!hit)return close();
-  if(meshes.includes(hit.object)){const m=hit.object;if(m===held)return close();return hit.distance<4.5?take(m):goBook(m)}
+  const hit=under(e);if(!hit)return close();
+  if(hit.sp)return choose(hit.sp,hit.distance);
+  if(meshes.includes(hit.object)||pulled.includes(hit.object)){const m=hit.object;if(m===held)return close();return hit.distance<4.5?take(m):goBook(m)}
   if(signs.includes(hit.object))return goLetter(hit.object.userData.letter);
   if(held)return close();
   if((hit.object===floor||hit.object===rug)&&walkable(hit.point.x,hit.point.z))go(hit.point.x,hit.point.z,null,0);
@@ -370,7 +448,7 @@ function size(){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;
 new ResizeObserver(size).observe(stage);size();
 let last=performance.now(),seen=true;
 new IntersectionObserver(e=>seen=e[0].isIntersecting).observe(stage);
-const want=new T.Vector3(),dir=new T.Vector3(),right=new T.Vector3();
+const one=new T.Vector3(1,1,1),want=new T.Vector3(),dir=new T.Vector3(),right=new T.Vector3();
 function frame(now){
   requestAnimationFrame(frame);
   const dt=Math.min(.05,(now-last)/1000);last=now;
@@ -394,17 +472,22 @@ function frame(now){
   if(!calm){dust.position.y=Math.sin(now/4000)*.3;dust.position.x=Math.sin(now/6000)*.2}
   // the chosen book comes off the shelf and turns its cover to you; the rest slide back
   const k=calm?1:Math.min(1,dt*7);
-  for(const m of meshes){
+  for(const m of [...meshes,...pulled]){
     const u=m.userData;
+    if(u.rest)m.scale.lerp(m===held?one:u.rest,k);
     if(m===held){
       const wide=stage.clientWidth>700;camera.updateMatrixWorld();camera.getWorldDirection(dir);right.setFromMatrixColumn(camera.matrixWorld,0);
       want.copy(camera.position).addScaledVector(dir,wide?1.3:1.55);
       m.position.lerp(want,k);m.rotation.y=turnTo(m.rotation.y,yaw-Math.PI/2+.18,k);m.rotation.z=0;
     }else if(!m.position.equals(u.home)){m.position.lerp(u.home,k);m.rotation.y=turnTo(m.rotation.y,u.turn,k);if(m.position.distanceTo(u.home)<.01){m.position.copy(u.home);m.rotation.y=u.turn}}
   }
+  // put returned books back among the rest
+  pulled=pulled.filter(m=>{if(m===held||path&&m===pending||!m.position.equals(m.userData.home))return true;unpull(m);return false});
   drawMap();renderer.render(scene,camera);
 }
 arrange();setInterval(arrange,1200);
+// have the titles ready for the section you are standing in
+setInterval(()=>{if($('hero').hidden||Math.abs(pos.x)<=4.4)return;need((pos.x<0?0:13)+Math.min(BAYS-1,Math.max(0,Math.floor(-pos.z/L)))).catch(()=>{})},1000);
 document.fonts.load('700 40px Figtree').then(()=>{for(let i=0;i<signs.length;i+=2){const m=signs[i].material;m.map.dispose();m.map=signTex(AZ[signs[i].userData.letter])}dataKey=null;arrange()}).catch(()=>{});requestAnimationFrame(frame);
 addEventListener('hashchange',()=>{if(!$('hero').hidden){scrollTo(0,0);size()}});
 stage.classList.add('ready');

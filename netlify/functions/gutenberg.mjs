@@ -86,6 +86,15 @@ export function find(list, title, author) {
   return hits.sort((x, y) => own(y) - own(x) || order(x, y))[0] || null;
 }
 
+// the titles standing in one section of the library, English first and oldest catalogue numbers first
+export function shelf(list, letter) {
+  const first = b => b.t.replace(/^(the|a|an) /, '').match(/[a-z]/)?.[0];
+  return list.filter(b => first(b) === letter)
+    .sort((x, y) => (y.language === 'en') - (x.language === 'en') || x.id - y.id)
+    .slice(0, 1200)
+    .map(b => [b.id, b.title.slice(0, 120), b.author, b.language]);
+}
+
 const reply = (body, status, type, cache) => new Response(body, {
   status,
   headers: {
@@ -98,6 +107,11 @@ const reply = (body, status, type, cache) => new Response(body, {
 export default async req => {
   const p = new URL(req.url).searchParams;
   try {
+    if (p.has('shelf')) {
+      const letter = p.get('shelf').toLowerCase();
+      if (!/^[a-z]$/.test(letter)) return reply('Not found', 404, 'text/plain', 3600);
+      return reply(JSON.stringify(shelf(await books(), letter)), 200, 'application/json', 86400);
+    }
     if (p.has('q')) {
       const hits = search(await books(), p.get('q').slice(0, 80)).map(({ id, title, author, language }) => ({ id, title, author, language }));
       return reply(JSON.stringify(hits), 200, 'application/json', 86400);

@@ -1,0 +1,26 @@
+# Open Shelf
+
+A free, open-source book library. Anyone can read. Signed-in readers keep a shelf. The owner uploads books.
+
+Reads EPUB, PDF, TXT and Markdown. Plain HTML, CSS and JavaScript with no build step, backed by Supabase.
+
+## Set up
+1. Create a project at supabase.com.
+2. In the SQL Editor, run all of `schema.sql`.
+3. Copy your project URL and anon key into `config.js`.
+4. Put the folder online with Netlify, Vercel, Cloudflare Pages or GitHub Pages.
+5. In Supabase, open Authentication > URL Configuration and set Site URL to your web address.
+6. Open your site, sign in with your email, then run the last line of `schema.sql` with your email. Refresh. The Upload tab appears.
+
+Supabase's built-in email sender is heavily rate limited. Connect your own SMTP provider before inviting readers.
+
+## Run on your computer
+`python3 -m http.server 8000`, then open http://localhost:8000 and add that address to the allowed redirect URLs.
+
+## Before you go public
+- Upload only books you have the right to share. Files in storage are public.
+- Anyone can send a request or report, so add a captcha or rate limit if spam arrives.
+- Add your own terms, privacy policy and copyright contact.
+
+## Licence
+MIT. See `LICENSE`. It covers the code, not the books you upload or the pictures (`scholars.jpg`, `depth.jpg`).

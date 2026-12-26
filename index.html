@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Open Shelf</title>
+<meta name="description" content="A free, open-source library. Read books and keep your own shelf.">
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,600&family=Literata:opsz,wght@7..72,400;7..72,600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header><div class="wrap"><a class="brand" href="#library">Open Shelf</a>
+<nav aria-label="Main"><a href="#library" id="navLib">Library</a><a href="#shelfme" id="navMine">My Shelf</a><a href="#authors" id="navAu">Authors</a><a href="#request" id="navReq">Request</a><a href="#upload" id="navUp" hidden>Upload</a></nav><button id="account" type="button">Sign in</button></div></header>
+
+<div id="hero">
+<div class="top"><h1>Old minds. New pages.</h1><p>A free library for every curious reader.</p>
+<button class="primary" id="begin" type="button">Explore the library</button><button id="mineBtn" type="button">Start my shelf</button></div>
+<div class="scene" id="scene"><img id="art" src="scholars.jpg" data-depth="depth.jpg" alt="Three scholars gathered around a laptop by candlelight, with old books and brass instruments"><canvas id="gl" aria-hidden="true"></canvas></div>
+<div class="wrap"><h2 class="big">Every kind of book</h2><div class="tiles" id="tiles"></div></div>
+</div>
+<main class="wrap">
+<section id="libView">
+<h2 class="big">Find your next book</h2>
+<div class="tools"><input id="q" type="search" placeholder="Search title or author" aria-label="Search title or author"><select id="cat" aria-label="Category"><option value="">All categories</option></select><select id="lang" aria-label="Language"><option value="">All languages</option></select><select id="sort" aria-label="Sort"><option value="new">Newest first</option><option value="az">Title A–Z</option></select></div>
+<p class="note" id="status" role="status">Loading your books…</p>
+<div class="chips" id="chips"></div>
+<div class="shelf" id="shelf"></div>
+<p style="text-align:center"><button id="more" hidden>Show more books</button></p>
+<div class="how"><div><h3>Browse freely</h3><p>No account needed. Search by title, author, category or language.</p></div>
+<div><h3>Read anywhere</h3><p>Open a book on your phone or computer, or download it.</p></div>
+<div><h3>Keep your shelf</h3><p>Sign in to save favourites, mark books to read later and track what you've finished.</p></div></div>
+<div class="cta"><h2 class="big" style="margin:0">Missing a book?</h2><p>Tell us what you'd love to find here.</p><a class="btn" href="#request">Request a book</a></div>
+</section>
+
+<section id="mineView" hidden><h1 style="margin-top:20px">My Shelf</h1>
+<div class="tabs" id="tabs"><button data-k="liked">Favourites</button><button data-k="later">Read later</button><button data-k="done">Finished</button></div>
+<p class="note" id="mineMsg" role="status"></p><div class="shelf" id="mine"></div></section>
+<section id="bookView" hidden></section>
+<section id="auView" hidden><h1 style="margin-top:20px">Authors</h1><p class="note" id="auMsg"></p><ul class="list" id="authorsList"></ul></section>
+
+<section id="upView" hidden>
+<form id="form" novalidate>
+<h1 id="formTitle">Add a book</h1>
+<label id="fileLabel">Book file <small>EPUB, PDF, TXT or Markdown, up to 50 MB</small><input id="file" type="file" accept=".epub,.pdf,.txt,.md"></label>
+<label>Title<input id="title" maxlength="200"></label>
+<label>Author<input id="author" maxlength="120"></label>
+<label>Category<input id="category" maxlength="40" list="cats" placeholder="Fiction, History, Poetry…"></label><datalist id="cats"></datalist>
+<label>Language<input id="language" maxlength="30" placeholder="English"></label>
+<label>Description<textarea id="desc" rows="3" maxlength="600"></textarea></label>
+<label id="coverLabel">Cover image <small>Optional. JPG, PNG or WebP</small><input id="cover" type="file" accept="image/png,image/jpeg,image/webp"></label>
+<label class="check"><input id="rights" type="checkbox">I have the right to share this book (public domain, my own work, or with permission).</label>
+<p id="msg" role="status" class="note" style="margin:0"></p>
+<button class="primary" id="save" type="submit">Upload book</button>
+</form>
+</section>
+
+<section id="reqView" hidden>
+<form id="reqForm" novalidate>
+<h1>Request or report</h1>
+<label>What is this about?<select id="reqType"><option value="request">Request a book</option><option value="copyright">Report a copyright problem</option><option value="problem">Report a broken book</option></select></label>
+<label>Book title<input id="reqTitle" maxlength="200"></label>
+<label>Details <small>Author, or what is wrong. For copyright, say how we can reach you.</small><textarea id="reqText" rows="4" maxlength="1000"></textarea></label>
+<p id="reqMsg" role="status" class="note" style="margin:0"></p>
+<button class="primary" id="reqSend" type="submit">Send</button>
+</form>
+<div id="inbox" hidden><h2>Messages from readers</h2><div id="messages"></div></div>
+</section>
+
+<section id="readView" hidden>
+<div class="bar"><a class="btn" href="#library" style="text-decoration:none;color:inherit">← Library</a><h2 id="rTitle"></h2>
+<div id="pdfCtl" hidden><button id="prev" aria-label="Previous page">‹</button><span id="count"></span><button id="next" aria-label="Next page">›</button></div>
+<div><button id="smaller" aria-label="Zoom out">A−</button><button id="bigger" aria-label="Zoom in">A+</button></div></div>
+<p class="note" id="rMsg" role="status"></p>
+<div id="epub" hidden></div>
+<div class="scroll"><canvas id="page" hidden></canvas></div>
+<article id="text" hidden></article>
+</section>
+<section id="signView" hidden><form id="signForm"><h1>Sign in or create an account</h1>
+<p class="note">We email you a link. No password needed.</p>
+<label>Email<input id="email" type="email" autocomplete="email" required></label>
+<p id="signMsg" role="status" class="note"></p><button class="primary" type="submit">Email me a link</button></form></section>
+</main>
+<footer><div class="wrap"><span>Open Shelf, a free and open-source library.</span><span><a href="#library">Library</a><a href="#authors">Authors</a><a href="#shelfme">My Shelf</a><a href="#request">Report a problem</a></span></div></footer>
+
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/epubjs@0.3.93/dist/epub.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+<script src="scene.js"></script>
+</body>
+</html>

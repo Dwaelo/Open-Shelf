@@ -5,3 +5,13 @@
 [functions]
   directory = "netlify/functions"
   included_files = ["netlify/functions/catalog.json.gz"]
+
+[[headers]]
+  for = "/join.mp4"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"
+
+[[headers]]
+  for = "/join-poster.jpg"
+  [headers.values]
+    Cache-Control = "public, max-age=604800"

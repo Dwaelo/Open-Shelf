@@ -46,13 +46,14 @@ async function pick(i){
     textbooksBox.append(note('Loading textbooks…'));
     window.textbooks().then(all=>{
       if(mine!==asked)return;const mineOnly=all.filter(b=>b.subjects.includes(stax)).sort((a,b)=>a.title.localeCompare(b.title));
-      textbooksBox.replaceChildren(...(mineOnly.length?[head('Textbooks you can read here'),...mineOnly.map(b=>row(b.title,'OpenStax · '+b.license,textbook(b)))]:[]));
+      textbooksBox.replaceChildren(...(mineOnly.length?[head('Free textbooks'),...mineOnly.map(b=>row(b.title,'OpenStax · '+b.license,textbook(b)))]:[]));
     }).catch(()=>{if(mine===asked)textbooksBox.replaceChildren(note('The textbooks are not available right now.'))});
   }
   if(!live){others.append(note('On your live website, this also lists more books from Open Library.'));return}
   others.append(note('Loading more books…'));
   try{
     const res=await fetch('https://openlibrary.org/subjects/'+subject+'.json?limit=30');if(!res.ok)throw 0;const data=await res.json();if(mine!==asked)return;
+    if(!data.works?.length){others.replaceChildren(note('No more books to show in this genre right now.'));return}
     others.replaceChildren(head('More '+GENRES[i][0].toLowerCase()+' books'),...(data.works||[]).map(w=>{
       const author=w.authors?.[0]?.name||'Unknown author';
       return row(w.title,author,{ol:w.key.replace('/works/',''),title:w.title,author,year:w.first_publish_year,cover:w.cover_id,access:w.public_scan?'public':w.lending_edition?'borrowable':''})}));

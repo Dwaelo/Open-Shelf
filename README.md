@@ -34,4 +34,8 @@ On the live site the search bar also asks [Open Library](https://openlibrary.org
 
 ## OpenStax textbooks and genres
 
-`netlify/functions/openstax.mjs` lists OpenStax's current textbooks and passes their PDFs to the reader in small parts. They are Creative Commons works (most are CC BY-NC-SA): keep the credit, and do not charge for them or place them next to advertising without permission. The **Genres** menu lists these plus books from Open Library.
+`netlify/functions/openstax.mjs` lists OpenStax's current textbooks; readers open them on openstax.org, so the large files never use this site's bandwidth. They are Creative Commons works (most are CC BY-NC-SA): keep the credit, and do not charge for them or place them next to advertising without permission. The **Genres** menu lists these plus books from Open Library.
+
+## Accounts
+
+`auth.js` draws the sign-in pop-up and the sign-up page (`#signup`). Accounts use an email and password; email is used to confirm new accounts and to reset passwords, so set up a custom SMTP service in Supabase.

@@ -62,3 +62,18 @@ create policy "admin removes files" on storage.objects for delete to authenticat
 
 -- After you sign in to your site once, make yourself the owner:
 -- insert into public.admins select id from auth.users where email = 'you@example.com';
+
+-- saved books that are not uploaded here (Gutenberg, textbooks, Open Library)
+create table public.saved_books (
+  user_id uuid not null references auth.users on delete cascade,
+  key text not null check (char_length(key) between 1 and 100),
+  info jsonb not null check (pg_column_size(info) < 3000),
+  liked boolean not null default false,
+  later boolean not null default false,
+  done boolean not null default false,
+  primary key (user_id, key)
+);
+alter table public.saved_books enable row level security;
+create policy "own saved books" on public.saved_books for all to authenticated
+  using (user_id = auth.uid()) with check (user_id = auth.uid());
+grant select, insert, update, delete on public.saved_books to authenticated;

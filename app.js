@@ -24,8 +24,24 @@ function render(){
   $('chips').replaceChildren(...cats.map(x=>{const t=el('button','',x);t.setAttribute('aria-pressed',x===c);t.onclick=()=>{$('cat').value=x===c?'':x;limit=24;render()};return t}));
   $('status').textContent=!loaded?'Loading your books…':!books.length?(isAdmin?'Your shelf is empty. Open Upload to add your first book.':'No books here yet.'):!list.length?'No books match that search.':'';
   $('shelf').replaceChildren(...list.slice(0,limit).map(makeCard));
+  // on phones the books stay on the library shelves until someone searches or filters
+  $('shelf').classList.toggle('idle',!q&&!c&&!lg&&$('sort').value==='new');
+}
+// books that are not uploaded here (Gutenberg, textbooks, Open Library) keep their details with the saved entry
+const keyOf=b=>String(b.id).replace(/[^A-Za-z0-9_-]/g,'_').slice(0,100);
+const outside=b=>!books.some(x=>x.id===b.id);
+const details=b=>JSON.parse(JSON.stringify({id:b.id,title:b.title,author:b.author,pg:b.pg,ox:b.ox,ol:b.ol,sample:b.sample,cover:b.cover,year:b.year,access:b.access,license:b.license,language:b.language}));
+const shelved=()=>[...books,...Object.values(saved).map(s=>s.info).filter(i=>i&&outside(i))];
+function outsideCard(b){
+  const card=el('div','book'),a=el('a'),cov=el('div','cover',b.title);
+  a.href='#shelfme';a.onclick=e=>{e.preventDefault();Reader.open(b)};
+  if(b.cover){const i=el('img');i.alt='';i.onerror=()=>i.remove();i.onload=()=>{cov.classList.add('img');cov.replaceChildren(i)};i.src='https://covers.openlibrary.org/b/id/'+encodeURIComponent(b.cover)+'-M.jpg'}
+  a.append(cov,el('h3','',b.title),el('p','',b.author||'Unknown author'),el('p','',b.ox?'Textbook':b.ol?'Open Library':'Project Gutenberg'));
+  card.append(a,mark(b,'liked','♡ Favourite','♥ Favourite','heart'));
+  return card;
 }
 function makeCard(b){
+    if(outside(b))return outsideCard(b);
     const card=el('div','book'),a=el('a'),cov=el('div','cover');
     a.href='#book-'+b.id;
     if(b.cover_path){cov.classList.add('img');const i=el('img');i.src=fileUrl('covers',b.cover_path);i.alt='';i.loading='lazy';cov.append(i)}else cov.textContent=b.title;
@@ -40,14 +56,16 @@ function makeCard(b){
     return card;
 }
 function mark(b,k,off,on,cls){
-  const has=!!saved[b.id]?.[k],x=el('button',cls||'',has?on:off);x.setAttribute('aria-pressed',has);
+  const id=keyOf(b),has=!!saved[id]?.[k],x=el('button',cls||'',has?on:off);x.setAttribute('aria-pressed',has);
   x.onclick=async()=>{
-    if(!me){location.hash='signin';return}
+    if(!me){Auth.open();return}
     x.disabled=true;
-    const next={liked:false,later:false,done:false,...saved[b.id],[k]:!has};
+    const next={liked:false,later:false,done:false,...saved[id],[k]:!has};
+    if(outside(b))next.info=details(b);
     try{
-      if(next.liked||next.later||next.done){check(await sb.from('shelf').upsert({user_id:me,book_id:b.id,liked:next.liked,later:next.later,done:next.done}));saved[b.id]=next}
-      else{check(await sb.from('shelf').delete().eq('user_id',me).eq('book_id',b.id));delete saved[b.id]}
+      const out=outside(b),table=out?'saved_books':'shelf',column=out?'key':'book_id';
+      if(next.liked||next.later||next.done){check(await sb.from(table).upsert({user_id:me,[column]:id,liked:next.liked,later:next.later,done:next.done,...(out&&{info:next.info})}));saved[id]=next}
+      else{check(await sb.from(table).delete().eq('user_id',me).eq(column,id));delete saved[id]}
       shelfError='';refresh()}
     catch(e){x.disabled=false;x.textContent='Could not save'}
   };
@@ -55,11 +73,20 @@ function mark(b,k,off,on,cls){
 }
 function showMine(){
   for(const t of $('tabs').children)t.setAttribute('aria-pressed',t.dataset.k===tab);
-  const list=books.filter(b=>saved[b.id]?.[tab]);
-  $('mineMsg').textContent=shelfError||(!loaded?'Loading…':!me?'Sign in to keep your own shelf.':list.length?'':{liked:'Tap the heart on any book to keep it here.',later:'Open a book and choose Read later.',done:'Open a book and mark it finished.'}[tab]);
+  const list=shelved().filter(b=>saved[keyOf(b)]?.[tab]),none=!shelved().some(b=>{const s=saved[keyOf(b)];return s?.liked||s?.later||s?.done});
+  const how={liked:'Open a book and choose Add to shelf.',later:'Open a book and choose Read later.',done:'Open a book and mark it finished.'}[tab];
+  $('mineMsg').textContent=shelfError||(!loaded?'Loading…':'');
   $('mine').replaceChildren(...list.map(makeCard));
+  // say what an empty shelf is, and what to do about it
+  let box=$('mineEmpty');if(!box){box=el('div','empty');box.id='mineEmpty';$('mine').before(box)}
+  box.hidden=!!(shelfError||!loaded||(me&&list.length));
+  if(box.hidden)return;
+  const act=el(me?'a':'button','btn primary',me?'Browse the library':'Sign in');
+  if(me)act.href='#library';else{act.type='button';act.onclick=()=>Auth.open()}
+  box.replaceChildren(el('h2','',!me?'Sign in to keep your own shelf':none?"You don't have any books on your shelf yet":'Nothing in this list yet'),
+    el('p','',!me?'Save favourites, mark books to read later and track what you have finished.':how),act);
 }
-function refresh(){render();route()}
+function refresh(){render();route();dispatchEvent(new Event('shelfchange'))}
 for(const t of $('tabs').children)t.onclick=()=>{tab=t.dataset.k;showMine()};
 async function remove(b){
   try{check(await sb.from('books').delete().eq('id',b.id))}catch(e){$('status').textContent='Could not delete that book. Try again.';return}
@@ -143,8 +170,7 @@ $('reqForm').onsubmit=async e=>{
   $('reqSend').disabled=false;
 };
 function route(){
-  const h=location.hash.slice(1),read=false,bk=h.startsWith('book-'),up=h==='upload',au=h==='authors',req=h==='request',mine=h==='shelfme',sign=h==='signin';
-  $('signView').hidden=!sign;
+  const h=location.hash.slice(1),read=false,bk=h.startsWith('book-'),up=h==='upload',au=h==='authors',req=h==='request',mine=h==='shelfme',sign=h==='signup';
   $('mineView').hidden=!mine;
   $('libView').hidden=read||up||bk||au||req||mine||sign;$('upView').hidden=!up;$('bookView').hidden=!bk;$('auView').hidden=!au;$('reqView').hidden=!req;
   document.body.classList.toggle('reading',read);
@@ -160,12 +186,7 @@ addEventListener('hashchange',route);
 $('navUp').onclick=()=>startEdit(null);
 $('q').oninput=$('cat').onchange=$('lang').onchange=$('sort').onchange=()=>{limit=24;render()};
 $('more').onclick=()=>{limit+=24;render()};
-$('account').onclick=()=>{if(me)sb.auth.signOut();else location.hash='signin'};
-$('signForm').onsubmit=async e=>{
-  e.preventDefault();if(!sb)return $('signMsg').textContent='The library is not connected yet.';
-  const {error}=await sb.auth.signInWithOtp({email:$('email').value.trim(),options:{emailRedirectTo:location.origin+location.pathname}});
-  $('signMsg').textContent=error?'Could not send the link: '+error.message:'Check your email for the sign-in link.';
-};
+$('account').onclick=()=>{if(me)sb.auth.signOut();else Auth.open()};
 async function load(){
   try{books=check(await sb.from('books').select('*').order('created_at',{ascending:false}));loaded=true;refresh()}
   catch(e){loaded=true;render();$('status').textContent='The library could not load. Refresh to try again.'}
@@ -174,12 +195,12 @@ async function loadUser(session){
   me=session?.user?.id||null;isAdmin=false;saved={};requests=[];shelfError='';
   $('account').textContent=me?'Sign out':'Sign in';
   if(me){
-    const [admin,shelf]=await Promise.all([sb.rpc('is_admin'),sb.from('shelf').select('*')]);
+    const [admin,shelf,others]=await Promise.all([sb.rpc('is_admin'),sb.from('shelf').select('*'),sb.from('saved_books').select('*')]);
     isAdmin=admin.data===true;
     if(shelf.error)shelfError='Your shelf could not load. Refresh the page.';
-    else saved=Object.fromEntries(shelf.data.map(x=>[x.book_id,x]));
+    else saved=Object.fromEntries([...shelf.data.map(x=>[x.book_id,x]),...(others.data||[]).filter(x=>x.info).map(x=>[x.key,x])]);
     if(isAdmin){const m=await sb.from('messages').select('*').order('created_at',{ascending:false});requests=m.data||[]}
-    if(location.hash==='#signin')location.hash='shelfme';
+    Auth.signedIn();if(location.hash==='#signup')location.hash='shelfme';
   }
   $('navUp').hidden=!isAdmin;showInbox();refresh();
 }
@@ -187,5 +208,5 @@ route();
 if(!sb){loaded=true;render();$('status').textContent='Add your Supabase details to config.js to open the library.'}
 else{
   load();
-  sb.auth.onAuthStateChange((event,session)=>setTimeout(()=>{if(event!=='TOKEN_REFRESHED')loadUser(session)},0));
+  sb.auth.onAuthStateChange((event,session)=>setTimeout(()=>{if(event==='PASSWORD_RECOVERY')Auth.newPassword();if(event!=='TOKEN_REFRESHED')loadUser(session)},0));
 }

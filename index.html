@@ -23,7 +23,7 @@
 <button id="skip" type="button" hidden>Skip the walk</button>
 <div id="stick" aria-hidden="true"><i></i></div>
 <button id="sectionsBtn" type="button">Sections A–Z</button>
-<div id="sheet" hidden><p>Go to authors starting with<button id="sheetClose" type="button" aria-label="Close">×</button></p><div id="letters"></div></div>
+<div id="sheet" hidden><p>Go to titles starting with<button id="sheetClose" type="button" aria-label="Close">×</button></p><div id="letters"></div></div>
 <button id="toList" type="button">List view ↓</button>
 <div id="az" aria-label="Jump to a section"></div>
 </div>
@@ -77,10 +77,6 @@
 </section>
 
 
-<section id="signView" hidden><form id="signForm"><h1>Sign in or create an account</h1>
-<p class="note">We email you a link. No password needed.</p>
-<label>Email<input id="email" type="email" autocomplete="email" required></label>
-<p id="signMsg" role="status" class="note"></p><button class="primary" type="submit">Email me a link</button></form></section>
 </main>
 <footer><div class="wrap"><span>Open Shelf, a free and open-source library.</span><span><a href="#library">Library</a><a href="#authors">Authors</a><a href="#shelfme">My Shelf</a><a href="#request">Report a problem</a></span></div></footer>
 
@@ -90,6 +86,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
 <script src="reader.js"></script>
+<script src="auth.js"></script>
 <script src="app.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="library3d.js"></script>

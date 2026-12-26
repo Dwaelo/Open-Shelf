@@ -131,7 +131,7 @@ const dust=new T.Points(new T.BufferGeometry(),new T.PointsMaterial({color:'#ffd
 
 // section signs
 function signTex(letter){return tex(256,320,(g,w,h)=>{g.fillStyle='#241208';g.fillRect(0,0,w,h);g.strokeStyle='#d5a85a';g.lineWidth=10;g.strokeRect(12,12,w-24,h-24);g.fillStyle='#ffe7b5';g.textAlign='center';
-  g.font=`700 190px ${FONT}`;g.fillText(letter,w/2,220);g.font=`600 30px ${FONT}`;g.fillStyle='#d5a85a';g.fillText('AUTHORS',w/2,276)})}
+  g.font=`700 190px ${FONT}`;g.fillText(letter,w/2,220);g.font=`600 30px ${FONT}`;g.fillStyle='#d5a85a';g.fillText('TITLES',w/2,276)})}
 const signs=[];
 for(let i=0;i<26;i++){
   const s=i<13?-1:1,z=-(i%13)*L,m=new T.MeshBasicMaterial({map:signTex(AZ[i]),side:T.DoubleSide});

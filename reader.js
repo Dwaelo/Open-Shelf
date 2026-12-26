@@ -35,10 +35,6 @@ async function load(b){
     if(!res.ok)throw 0;
     return textSource(gutenberg(await res.text()));
   }
-  if(b.ox){
-    if(!PG)return missing('This textbook comes from OpenStax. It opens on your live website, not in this preview.');
-    return pdfSource(await textbook(b.ox));
-  }
   if(b.blocks)return textSource(b.blocks);
   const url=b.file_path?fileUrl('books',b.file_path):'/_blob/'+b.fileId;
   if(b.kind==='pdf')return pdfSource(await pdfjsLib.getDocument({url,isEvalSupported:false}).promise);
@@ -68,18 +64,6 @@ function chapters(blocks){
   return blocks;
 }
 // open a large PDF by asking for only the parts being looked at
-async function textbook(slug){
-  const url='/.netlify/functions/openstax?book='+encodeURIComponent(slug),STEP=2*1024*1024;
-  const part=async(from,to,extra='')=>{const r=await fetch(url+'&from='+from+'&to='+to+extra);if(!r.ok)throw 0;return r};
-  const{size}=await(await part(0,1,'&size=1')).json();
-  const range=new pdfjsLib.PDFDataRangeTransport(size,null);
-  range.requestDataRange=async(begin,end)=>{
-    const out=new Uint8Array(end-begin);
-    for(let at=begin;at<end;at+=STEP)out.set(new Uint8Array(await(await part(at,Math.min(end,at+STEP))).arrayBuffer()),at-begin);
-    range.onDataRange(begin,out);
-  };
-  return pdfjsLib.getDocument({range,rangeChunkSize:262144,disableAutoFetch:true,disableStream:true,isEvalSupported:false}).promise;
-}
 function paragraphs(text,md){
   return text.replace(/\r/g,'').split(/\n\s*\n/).map(p=>{const m=md&&p.match(/^#{1,4}\s+(.*)/);return{h:!!m,t:(m?m[1]:p).replace(/\s*\n\s*/g,' ').trim()}}).filter(x=>x.t);
 }
@@ -283,15 +267,15 @@ async function openCover(t){
   busy=false;if(t===token)await show();
 }
 function buttons(){
-  acts.replaceChildren();if(!book||book.blocks||book.ol)return;
-  if(book.ox){const a=h('a','btn','OpenStax · '+(book.license||'Creative Commons'));a.href='https://openstax.org/details/books/'+encodeURIComponent(book.ox);a.target='_blank';a.rel='noopener';a.title='Free at openstax.org';acts.append(a);return}
+  acts.replaceChildren();if(!book||book.blocks)return;
+  if(typeof mark==='function'&&!book.missing)acts.append(mark(book,'liked','＋ Add to shelf','✓ On my shelf','r-save'));
+  if(book.ol||book.ox)return;
   if(book.pg||book.sample){
     if(book.missing)acts.append(btn('primary','Request this book','',()=>{document.getElementById('reqTitle').value=book.title;document.getElementById('reqText').value=book.author;close();location.hash='request'}));
     else{const a=h('a','btn r-pg','Project Gutenberg');a.href='https://www.gutenberg.org/'+(book.pg?'ebooks/'+book.pg:'');a.target='_blank';a.rel='noopener';acts.append(a)}
     return;
   }
-  for(const [k,off,on] of [['liked','♡ Favourite','♥ Favourite'],['later','+ Later','✓ Later'],['done','Finished?','✓ Finished']]){
-    const b=mark(book,k,off,on);b.addEventListener('click',()=>setTimeout(buttons,900));acts.append(b)}
+  for(const [k,off,on] of [['later','+ Later','✓ Later'],['done','Finished?','✓ Finished']])acts.append(mark(book,k,off,on));
   if(typeof downloads!=='undefined'){
     if(downloads&&book.fileId)acts.append(btn('','Download','',async()=>{const r=await fetch('/_blob/'+book.fileId);
       if(r.ok)downloads.save({filename:(book.title.replace(/[^\p{L}\p{N} ._-]+/gu,'').trim().slice(0,80)||'book')+'.'+(book.kind||'txt'),data:await r.blob()}).catch(()=>{})}));
@@ -302,17 +286,65 @@ function about(b){
   const card=h('div','r-info'),art=h('div','r-art'),text=h('div','r-facts'),links=h('div','r-links');
   art.append(h('span','',b.title));
   if(b.cover){const img=h('img');img.alt='Cover of '+b.title;img.onerror=()=>img.remove();img.src='https://covers.openlibrary.org/b/id/'+encodeURIComponent(b.cover)+'-L.jpg';art.append(img)}
+  links.append(btn('primary','Preview it here','',()=>preview(b,card)));
   const link=(label,href,cls)=>{const a=h('a','btn'+(cls?' '+cls:''),label);a.href=href;a.target='_blank';a.rel='noopener';links.append(a)};
-  link(b.access==='public'?'Read free on Open Library':b.access==='borrowable'?'Borrow on Open Library':'See it on Open Library','https://openlibrary.org/works/'+encodeURIComponent(b.ol),'primary');
+  link(b.access==='public'?'Read free on Open Library':b.access==='borrowable'?'Borrow on Open Library':'See it on Open Library','https://openlibrary.org/works/'+encodeURIComponent(b.ol));
   link('Find a copy to buy','https://www.google.com/search?tbm=bks&q='+encodeURIComponent(b.title+' '+b.author));
   links.append(btn('','Ask us to add it','',()=>{document.getElementById('reqTitle').value=b.title;document.getElementById('reqText').value=b.author;close();location.hash='request'}));
   text.append(h('h2','',b.title),h('p','',b.author+(b.year?' · first published '+b.year:'')),h('p','r-why','This book is not on our shelves to read here. You can get it from these places.'),links);
   card.append(art,text);bookEl.style.width=bookEl.style.height='';bookEl.classList.remove('spread');bookEl.replaceChildren(card);
 }
+// a sample of a book, shown by whoever has permission to show it: Google Books or the Internet Archive
+let google_=null;
+function googleViewer(){
+  return google_||=new Promise((done,fail)=>{
+    const no=()=>{google_=null;fail()},timer=setTimeout(no,12000),js=document.createElement('script');
+    js.src='https://www.google.com/books/jsapi.js';js.onerror=()=>{clearTimeout(timer);no()};
+    js.onload=()=>{window.google.books.load();window.google.books.setOnLoadCallback(()=>{clearTimeout(timer);done(window.google.books)})};
+    document.head.append(js);
+  });
+}
+async function preview(b,card){
+  const t=token,why=card.querySelector('.r-why'),start=card.querySelector('.r-links button');
+  const gone=()=>t!==token;
+  if(!window.GUTENBERG){why.textContent='Previews open on your live website, not here.';return}
+  if(start.disabled)return;start.disabled=true;why.textContent='Looking for a preview…';
+  const none=()=>{if(gone())return;shell.remove();root.classList.remove('pv');card.hidden=false;start.remove();why.textContent='No publisher or library offers a preview of this book. You can get it from these places.'};
+  const shell=h('div','r-preview'),bar=h('div','r-pvbar'),view=h('div','r-pvview'),credit=h('span','');
+  bar.append(btn('','‹ Back','Back to the book details',()=>{shell.remove();root.classList.remove('pv');card.hidden=false;start.disabled=false;why.textContent='This book is not on our shelves to read here. You can get it from these places.'}),credit);shell.append(bar,view);
+  const reveal=()=>{card.hidden=true;root.classList.add('pv');bookEl.append(shell)};
+  let info={};
+  try{const r=await fetch('https://openlibrary.org/search.json?fields=isbn,ia,lending_identifier_s,ebook_access&q=key:/works/'+encodeURIComponent(b.ol));if(r.ok)info=(await r.json()).docs[0]||{}}catch(e){}
+  if(gone())return;
+  const access=info.ebook_access||b.access,scan=(access==='public'||access==='borrowable')&&(info.lending_identifier_s||info.ia?.[0]);
+  const archive=()=>{
+    if(!scan)return none();
+    const f=h('iframe','');f.src='https://archive.org/embed/'+encodeURIComponent(scan);f.title='Preview of '+b.title;f.allowFullscreen=true;
+    credit.textContent='From the Internet Archive';view.replaceChildren(f);reveal();
+  };
+  if(access==='public'&&scan)return archive();
+  const ids=(info.isbn||[]).filter(x=>x.length===13).slice(0,30).map(x=>'ISBN:'+x);
+  if(!ids.length)return archive();
+  try{
+    const books=await googleViewer();if(gone())return;
+    // Google's viewer needs to be on screen to size itself
+    reveal();credit.textContent='Preview from Google Books';
+    const viewer=new books.DefaultViewer(view);
+    viewer.load(ids,()=>{if(gone())return;shell.remove();view.replaceChildren();archive()},()=>{});
+  }catch(e){if(!gone())archive()}
+}
+// textbooks are read on OpenStax's own site, so their large files cost us nothing
+function onOpenStax(b){
+  const card=h('div','r-info'),art=h('div','r-art'),text=h('div','r-facts'),links=h('div','r-links');
+  art.append(h('span','',b.title));
+  const a=h('a','btn primary','Read free on OpenStax');a.href='https://openstax.org/details/books/'+encodeURIComponent(b.ox);a.target='_blank';a.rel='noopener';links.append(a);
+  text.append(h('h2','',b.title),h('p','','OpenStax · '+(b.license||'Creative Commons')),h('p','r-why','This textbook is free. It opens on the OpenStax website.'),links);
+  card.append(art,text);bookEl.style.width=bookEl.style.height='';bookEl.classList.remove('spread');bookEl.replaceChildren(card);
+}
 async function open(b,opts={}){
   const t=++token;back=root.hidden?document.activeElement:back;book=b;src=null;busy=false;zoom=baseZoom();pos=0;anchor=null;closeWheel();pick.textContent='Pages ▾';done=opts.onClose||null;opened=location.hash;
-  root.hidden=false;document.body.classList.add('reading');root.classList.toggle('info',!!b.ol);title.textContent=b.title;by.textContent=b.author||'';bookEl.replaceChildren();where.textContent='';prev.disabled=next.disabled=true;note.textContent='Opening…';buttons();shut.focus({preventScroll:true});
-  if(b.ol){note.textContent='';return about(b)}
+  root.hidden=false;document.body.classList.add('reading');root.classList.toggle('info',!!(b.ol||b.ox));root.classList.remove('pv');title.textContent=b.title;by.textContent=b.author||'';bookEl.replaceChildren();where.textContent='';prev.disabled=next.disabled=true;note.textContent='Opening…';buttons();shut.focus({preventScroll:true});
+  if(b.ol||b.ox){note.textContent='';return(b.ox?onOpenStax:about)(b)}
   try{
     const s=await load(b);if(t!==token)return;
     if(s.pdf){const v=(await s.pdf.getPage(1)).getViewport({scale:1});s.aspect=v.width/v.height}
@@ -345,5 +377,6 @@ stage.onpointerup=e=>{
   if(Math.abs(dx)>40&&Math.abs(dx)>Math.abs(dy))return flip(dx<0?1:-1);
   if(Math.abs(dx)<8&&Math.abs(dy)<8){if(!bookEl.contains(e.target))return big?undefined:close();const r=bookEl.getBoundingClientRect();flip(e.clientX>r.left+r.width*(spread?.5:.3)?1:-1)}
 };
+addEventListener('shelfchange',()=>{if(!root.hidden)buttons()});
 window.Reader={open,close,get isOpen(){return!root.hidden},get current(){return book&&book.id}};
 })();

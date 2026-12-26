@@ -64,7 +64,7 @@ function saved() {
 
 async function books() {
   if (!catalog) catalog = (async () => (saved() || await download()).map(([id, title, authors, language]) =>
-    ({ id, title, author: authorName(authors), language, t: plain(title), a: plain(authors) })))()
+    ({ id, title, author: authorName(authors), language, t: plain(title), a: plain(authors), first: plain(authors.split(';')[0]) })))()
     .catch(e => { catalog = null; throw e; });
   return catalog;
 }
@@ -81,7 +81,9 @@ export function find(list, title, author) {
   const t = plain(title).replace(/^(the|a) /, ''), a = plain(author).split(' ').pop();
   if (!t) return null;
   const hits = list.filter(b => b.t.replace(/^(the|a) /, '').startsWith(t) && b.a.includes(a));
-  return hits.sort(rank(plain(title)))[0] || null;
+  // the book by this author comes before adaptations that only credit them second
+  const own = b => b.first.includes(a), order = rank(plain(title));
+  return hits.sort((x, y) => own(y) - own(x) || order(x, y))[0] || null;
 }
 
 const reply = (body, status, type, cache) => new Response(body, {

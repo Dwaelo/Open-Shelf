@@ -13,10 +13,19 @@
 <nav aria-label="Main"><a href="#library" id="navLib">Library</a><a href="#shelfme" id="navMine">My Shelf</a><a href="#authors" id="navAu">Authors</a><a href="#request" id="navReq">Request</a><a href="#upload" id="navUp" hidden>Upload</a></nav><button id="account" type="button">Sign in</button></div></header>
 
 <div id="hero">
-<div class="top"><h1>Old minds. New pages.</h1><p>A free library for every curious reader.</p>
-<button class="primary" id="begin" type="button">Explore the library</button><button id="mineBtn" type="button">Start my shelf</button></div>
-<div class="scene" id="scene"><img id="art" src="scholars.jpg" data-depth="depth.jpg" alt="Three scholars gathered around a laptop by candlelight, with old books and brass instruments"><canvas id="gl" aria-hidden="true"></canvas></div>
-<div class="wrap"><h2 class="big">Every kind of book</h2><div class="tiles" id="tiles"></div></div>
+<div id="hall">
+<canvas id="hallCanvas" tabindex="0" aria-label="3D library. Drag to look around, use arrow keys or W A S D to walk."></canvas>
+<form id="findForm" role="search"><input id="find" type="search" placeholder="Search a book or author…" aria-label="Search the library" autocomplete="off"><div id="results" hidden></div></form>
+<canvas id="map" width="150" height="260" aria-label="Floor map. Sections A to Z."></canvas>
+<p id="hallMsg" role="status">Drag to look. Walk with the arrows. Tap a book, or search.</p>
+<span id="tip" hidden></span>
+<aside id="card" hidden><button id="cardClose" type="button" aria-label="Put the book back">×</button><p class="where" id="cardWhere"></p><h2 id="cardTitle"></h2><p id="cardAuthor"></p><p class="about" id="cardNote"></p>
+<div class="acts"><a class="btn primary" id="cardRead">Read now</a><a class="btn" id="cardMore">Save or download</a><button type="button" id="cardAsk" class="primary">Request this book</button></div></aside>
+<button id="skip" type="button" hidden>Skip the walk</button>
+<div class="pad"><button type="button" data-move="f" aria-label="Walk forward">▲</button><button type="button" data-move="tl" aria-label="Turn left">◀</button><button type="button" data-move="b" aria-label="Walk back">▼</button><button type="button" data-move="tr" aria-label="Turn right">▶</button></div>
+<button id="toList" type="button">List view ↓</button>
+<div id="az" aria-label="Jump to a section"></div>
+</div>
 </div>
 <main class="wrap">
 <section id="libView">
@@ -89,6 +98,7 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.js"></script>
 <script src="config.js"></script>
 <script src="app.js"></script>
-<script src="scene.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="library3d.js"></script>
 </body>
 </html>

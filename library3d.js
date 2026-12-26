@@ -1,0 +1,349 @@
+// Open Shelf: a first-person library. Books are arranged by author surname, A to Z.
+(()=>{
+const $=id=>document.getElementById(id),stage=$('hall');
+if(!stage)return;
+const fail=()=>{stage.classList.add('off');$('hallMsg').textContent='The 3D library cannot run on this device. Use the list below.'};
+if(!window.THREE)return fail();
+
+// Example titles so the hall is browsable before uploads. Set to false to hide them.
+const SAMPLES=true;
+const CLASSICS=`Aesop|Fables;Alcott, Louisa May|Little Women;Alighieri, Dante|The Divine Comedy;Aristotle|Nicomachean Ethics;Aurelius, Marcus|Meditations;Austen, Jane|Pride and Prejudice;Austen, Jane|Emma;Barrie, J. M.|Peter Pan;Baum, L. Frank|The Wizard of Oz;Brontë, Charlotte|Jane Eyre;Brontë, Emily|Wuthering Heights;Bunyan, John|The Pilgrim's Progress;Burnett, Frances Hodgson|The Secret Garden;Carroll, Lewis|Alice in Wonderland;Cervantes, Miguel de|Don Quixote;Chaucer, Geoffrey|The Canterbury Tales;Chekhov, Anton|The Lady with the Dog;Confucius|The Analects;Conrad, Joseph|Heart of Darkness;Darwin, Charles|On the Origin of Species;Defoe, Daniel|Robinson Crusoe;Descartes, René|Meditations on First Philosophy;Dickens, Charles|Great Expectations;Dickens, Charles|A Tale of Two Cities;Dostoevsky, Fyodor|Crime and Punishment;Douglass, Frederick|Narrative of a Life;Doyle, Arthur Conan|Sherlock Holmes;Du Bois, W. E. B.|The Souls of Black Folk;Dumas, Alexandre|The Count of Monte Cristo;Eliot, George|Middlemarch;Emerson, Ralph Waldo|Essays;Epictetus|The Enchiridion;Equiano, Olaudah|The Interesting Narrative;Flaubert, Gustave|Madame Bovary;Franklin, Benjamin|Autobiography;Freud, Sigmund|The Interpretation of Dreams;Gaskell, Elizabeth|North and South;Gibbon, Edward|Decline and Fall of Rome;Goethe, Johann Wolfgang von|Faust;Grimm, Brothers|Fairy Tales;Hardy, Thomas|Tess of the d'Urbervilles;Hawthorne, Nathaniel|The Scarlet Letter;Herodotus|The Histories;Homer|The Iliad;Homer|The Odyssey;Hugo, Victor|Les Misérables;Hume, David|A Treatise of Human Nature;Ibsen, Henrik|A Doll's House;Irving, Washington|The Sketch Book;James, Henry|The Portrait of a Lady;James, William|Pragmatism;Jerome, Jerome K.|Three Men in a Boat;Joyce, James|Dubliners;Kafka, Franz|The Metamorphosis;Kant, Immanuel|Critique of Pure Reason;Keats, John|Poems;Khayyam, Omar|The Rubaiyat;Kipling, Rudyard|The Jungle Book;Lao Tzu|Tao Te Ching;Locke, John|Two Treatises of Government;London, Jack|The Call of the Wild;Lucretius|On the Nature of Things;Machiavelli, Niccolò|The Prince;Melville, Herman|Moby-Dick;Mill, John Stuart|On Liberty;Milton, John|Paradise Lost;Montaigne, Michel de|Essays;Montgomery, L. M.|Anne of Green Gables;Nesbit, E.|The Railway Children;Newton, Isaac|Principia;Nietzsche, Friedrich|Thus Spoke Zarathustra;Nightingale, Florence|Notes on Nursing;Orczy, Baroness|The Scarlet Pimpernel;Ovid|Metamorphoses;Owen, Wilfred|Poems;Paine, Thomas|Common Sense;Plato|The Republic;Poe, Edgar Allan|Tales of Mystery;Pushkin, Alexander|Eugene Onegin;Quiller-Couch, Arthur|On the Art of Writing;Quincey, Thomas De|Confessions of an Opium-Eater;Rousseau, Jean-Jacques|The Social Contract;Rumi|The Masnavi;Ruskin, John|Unto This Last;Seneca|Letters from a Stoic;Shakespeare, William|Hamlet;Shakespeare, William|Sonnets;Shelley, Mary|Frankenstein;Smith, Adam|The Wealth of Nations;Stevenson, Robert Louis|Treasure Island;Stoker, Bram|Dracula;Sun Tzu|The Art of War;Swift, Jonathan|Gulliver's Travels;Thoreau, Henry David|Walden;Tolstoy, Leo|War and Peace;Tolstoy, Leo|Anna Karenina;Twain, Mark|Huckleberry Finn;Unamuno, Miguel de|Mist;Undset, Sigrid|Kristin Lavransdatter;Verne, Jules|Around the World in Eighty Days;Verne, Jules|Twenty Thousand Leagues;Virgil|The Aeneid;Voltaire|Candide;Washington, Booker T.|Up from Slavery;Wells, H. G.|The Time Machine;Wharton, Edith|The Age of Innocence;Wilde, Oscar|The Picture of Dorian Gray;Wollstonecraft, Mary|A Vindication of the Rights of Woman;Woolf, Virginia|Mrs Dalloway;Xenophon|Anabasis;Yeats, W. B.|Poems;Yonge, Charlotte|The Daisy Chain;Zitkala-Ša|American Indian Stories;Zola, Émile|Germinal`
+ .split(';').map(s=>{const [a,t]=s.split('|'),[last,first]=a.split(', ');return{title:t,author:first?first+' '+last:last,sort:last,sample:true,id:'s-'+t+last}});
+
+const T=THREE,L=6.4,BAYS=13,END=-BAYS*L,EYE=2.3,AZ='ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+const calm=matchMedia('(prefers-reduced-motion: reduce)').matches;
+let renderer;
+try{renderer=new T.WebGLRenderer({canvas:$('hallCanvas'),antialias:true,powerPreference:'high-performance'})}catch(e){return fail()}
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.5));
+const scene=new T.Scene();scene.background=new T.Color('#1c1009');scene.fog=new T.Fog('#2a170c',26,92);
+const camera=new T.PerspectiveCamera(68,1,.1,200);camera.rotation.order='YXZ';
+scene.add(new T.HemisphereLight('#ffe6bd','#3a1f10',.85));
+const sun=new T.DirectionalLight('#ffd9a0',.45);sun.position.set(3,12,8);scene.add(sun);
+const torch=new T.PointLight('#ffcf8f',.55,16,1.6);scene.add(torch);
+
+let seed=7;const rnd=()=>(seed=(seed*16807)%2147483647)/2147483647;
+function tex(w,h,draw,rx=1,ry=1){
+  const c=document.createElement('canvas');c.width=w;c.height=h;draw(c.getContext('2d'),w,h);
+  const t=new T.CanvasTexture(c);t.wrapS=t.wrapT=T.RepeatWrapping;t.repeat.set(rx,ry);t.anisotropy=4;return t;
+}
+const grain=(g,w,h,base,n,vertical)=>{g.fillStyle=base;g.fillRect(0,0,w,h);for(let i=0;i<n;i++){g.fillStyle=`rgba(${rnd()<.5?'0,0,0':'255,200,140'},${.03+rnd()*.07})`;
+  vertical?g.fillRect(rnd()*w,rnd()*h,1+rnd()*2,30+rnd()*90):g.fillRect(rnd()*w,rnd()*h,30+rnd()*90,1+rnd()*2)}};
+const woodTex=tex(256,256,(g,w,h)=>grain(g,w,h,'#4a2713',500,true));
+const wood=new T.MeshLambertMaterial({map:woodTex}),dark=new T.MeshLambertMaterial({color:'#2a150a'}),
+  brass=new T.MeshPhongMaterial({color:'#b98a38',shininess:80,specular:'#ffe7b0'}),green=new T.MeshPhongMaterial({color:'#1d5c43',emissive:'#1c5b3f',shininess:60});
+function box(w,h,d,x,y,z,mat=wood,parent=scene){const m=new T.Mesh(new T.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);parent.add(m);return m}
+
+// floor, rug, walls, ceiling
+const floorTex=tex(512,512,(g,w,h)=>{grain(g,w,h,'#5a3318',700,false);g.strokeStyle='rgba(20,8,2,.55)';g.lineWidth=3;
+  for(let y=0;y<=h;y+=64){g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke();for(let x=(y/64%3)*90;x<w;x+=270){g.beginPath();g.moveTo(x,y);g.lineTo(x,y+64);g.stroke()}}},6,22);
+const floor=new T.Mesh(new T.PlaneGeometry(28,-END+20),new T.MeshPhongMaterial({map:floorTex,shininess:35,specular:'#3b2414'}));
+floor.rotation.x=-Math.PI/2;floor.position.set(0,0,END/2+2);scene.add(floor);
+const rugTex=tex(256,256,(g,w,h)=>{g.fillStyle='#6b1d12';g.fillRect(0,0,w,h);g.fillStyle='#c99a45';g.fillRect(14,0,6,h);g.fillRect(w-20,0,6,h);g.fillStyle='#1f3f3a';g.fillRect(26,0,14,h);g.fillRect(w-40,0,14,h);
+  g.strokeStyle='rgba(230,185,100,.55)';g.lineWidth=3;g.beginPath();g.moveTo(w/2,20);g.lineTo(w-70,h/2);g.lineTo(w/2,h-20);g.lineTo(70,h/2);g.closePath();g.stroke()},1,18);
+const rug=new T.Mesh(new T.PlaneGeometry(3.4,-END+6),new T.MeshLambertMaterial({map:rugTex}));rug.rotation.x=-Math.PI/2;rug.position.set(0,.01,END/2+2);scene.add(rug);
+const ceilTex=tex(256,256,(g,w,h)=>{g.fillStyle='#6a4526';g.fillRect(0,0,w,h);g.strokeStyle='#2c170a';g.lineWidth=20;g.strokeRect(0,0,w,h);g.strokeStyle='#c59a55';g.lineWidth=4;g.strokeRect(38,38,w-76,h-76);
+  g.fillStyle='#8a5d31';g.fillRect(56,56,w-112,h-112);g.fillStyle='#d9ae62';g.beginPath();g.arc(w/2,h/2,14,0,7);g.fill()},14,30);
+const vault=new T.Mesh(new T.CylinderGeometry(13.6,13.6,-END+20,32,1,true,-Math.PI/2,Math.PI),new T.MeshLambertMaterial({map:ceilTex,side:T.BackSide,emissive:'#24140a'}));
+vault.rotation.x=-Math.PI/2;vault.scale.z=.5;vault.position.set(0,10.6,END/2+2);scene.add(vault);
+for(const s of [-1,1])box(.4,11,-END+20,s*13.75,5.5,END/2+2,dark);
+for(let k=0;k<=BAYS;k++){const rib=new T.Mesh(new T.TorusGeometry(13.3,.22,6,40,Math.PI),wood);rib.scale.y=.5;rib.position.set(0,10.6,-k*L);scene.add(rib)}
+
+// bookcases: a "face" is a wall of shelves. o = origin of its left end, u = direction along it, n = direction it faces
+const faces=[],ROWS=[.3,1.2,2.1,3,3.9,4.8];
+function face(ox,oz,ux,uz,nx,nz,width,rows,info){faces.push({ox,oz,ux,uz,nx,nz,width,rows,...info})}
+for(const s of [-1,1]){
+  for(let k=0;k<=BAYS;k++){
+    const z=-k*L;
+    box(8,6,.12,s*9,3,z);                                   // back board
+    for(const y of [.14,1.1,2,2.9,3.8,4.7,5.65])box(8,.09,1,s*9,y,z);
+    for(const x of [5.05,7.7,10.35,12.95])box(.12,5.9,1.02,s*x,2.95,z);
+    box(8.3,.35,1.25,s*9,5.95,z);box(8.1,.12,1.1,s*9,.06,z,dark);
+    box(.62,10.8,1.3,s*5,5.4,z);box(.8,.35,1.45,s*5,6.15,z,dark);box(.8,.5,1.45,s*5,.25,z,dark);box(.66,.12,1.34,s*5,10,z,brass);
+  }
+  for(let i=0;i<BAYS;i++){
+    const bay=(s<0?0:13)+i,near=-i*L-.5,far=-(i+1)*L+.5,x0=s<0?-12.9:5.1;
+    face(x0,near,1,0,0,-1,7.8,ROWS,{bay,which:'near'});
+    face(x0,far,1,0,0,1,7.8,ROWS,{bay,which:'far'});
+    face(s*13.5,-i*L-.6,0,-1,-s,0,L-1.2,ROWS,{});            // end of aisle
+    for(const y of [.14,1.1,2,2.9,3.8,4.7,5.65])box(.55,.09,L-1.2,s*13.35,y,-(i+.5)*L);
+    face(s*13.45,-i*L-.7,0,-1,-s,0,L-1.4,[6.75,7.65,8.55,9.45],{});   // upper gallery
+    for(const y of [6.66,7.56,8.46,9.36,10.3])box(.55,.09,L-1.3,s*13.35,y,-(i+.5)*L);
+  }
+  // entrance lobby and far wall, so no shelf stands empty
+  const x0=s<0?-12.9:5.1;
+  face(x0,.5,1,0,0,1,7.8,ROWS,{});face(x0,END-.5,1,0,0,-1,7.8,ROWS,{});
+  face(s*13.5,9.6,0,-1,-s,0,8.8,ROWS,{});
+  for(const y of [.14,1.1,2,2.9,3.8,4.7,5.65])box(.55,.09,8.9,s*13.35,y,5.2);
+  box(2.2,.22,-END,s*12.3,6.42,END/2,dark);                  // gallery walkway and railing
+  box(.09,.09,-END,s*11.25,7.55,END/2,brass);
+  for(let z=-.4;z>END;z-=.8)box(.05,1.05,.05,s*11.25,7,z,brass);
+}
+// rolling ladders
+function ladder(x,z,lean,h=5.6){
+  const g=new T.Group(),run=1.15;g.position.set(x,0,z);g.rotation.y=lean;
+  const tilt=Math.atan2(run,h),len=Math.hypot(run,h);
+  for(const dx of [-.36,.36]){const r=box(.09,len,.1,dx,h/2,run/2,wood,g);r.rotation.x=-tilt;const w=new T.Mesh(new T.CylinderGeometry(.11,.11,.08,12),brass);w.rotation.z=Math.PI/2;w.position.set(dx,.11,run);g.add(w);
+    const hook=new T.Mesh(new T.TorusGeometry(.14,.03,6,12,Math.PI),brass);hook.position.set(dx,h,0);hook.rotation.y=Math.PI/2;g.add(hook)}
+  for(let y=.4;y<h-.2;y+=.42)box(.72,.05,.16,0,y,run*(1-y/h),wood,g);
+  scene.add(g);
+}
+for(const s of [-1,1])for(let i=0;i<BAYS;i++){
+  const near=-i*L-.52,far=-(i+1)*L+.52,even=(i+(s>0?1:0))%2===0;
+  ladder(s*6.3,even?far:near,even?0:Math.PI);
+  box(8,.06,.06,s*9,5.35,even?far+.12:near-.12,brass);
+}
+// reading tables, lamps and chandeliers
+const glowTex=tex(128,128,(g,w)=>{const r=g.createRadialGradient(64,64,0,64,64,64);r.addColorStop(0,'rgba(255,225,160,.95)');r.addColorStop(.25,'rgba(255,190,100,.4)');r.addColorStop(1,'rgba(255,160,60,0)');g.fillStyle=r;g.fillRect(0,0,w,w)});
+const glowMat=new T.SpriteMaterial({map:glowTex,blending:T.AdditiveBlending,depthWrite:false,transparent:true});
+const poolMat=new T.MeshBasicMaterial({map:glowTex,blending:T.AdditiveBlending,depthWrite:false,transparent:true,opacity:.28});
+function glow(x,y,z,s){const p=new T.Sprite(glowMat);p.position.set(x,y,z);p.scale.set(s,s,1);scene.add(p)}
+function pool(x,z,s){const p=new T.Mesh(new T.PlaneGeometry(s,s),poolMat);p.rotation.x=-Math.PI/2;p.position.set(x,.03,z);scene.add(p)}
+const tables=[];
+for(let k=1;k<BAYS;k++)for(const s of [-1,1]){
+  if((k+(s>0?1:0))%2)continue;
+  const x=s*3.3,z=-k*L;tables.push([x,z]);
+  box(1.3,.12,2.3,x,1.02,z);for(const dx of [-.55,.55])for(const dz of [-1,1])box(.12,1,.12,x+dx,.5,z+dz,dark);
+  box(.05,.42,.05,x,1.28,z,brass);const shade=new T.Mesh(new T.CylinderGeometry(.14,.3,.22,16),green);shade.position.set(x,1.55,z);scene.add(shade);
+  box(.5,.09,.7,x-.2,1.13,z+.6,new T.MeshLambertMaterial({color:'#7a2618'}));box(.42,.08,.6,x-.18,1.21,z+.62,new T.MeshLambertMaterial({color:'#1f3f5a'}));
+  glow(x,1.45,z,1.8);pool(x,z,4.5);
+}
+for(let i=1;i<BAYS;i+=2){
+  const z=-i*L-L/2,ring=new T.Mesh(new T.TorusGeometry(1.1,.07,8,32),brass);ring.rotation.x=Math.PI/2;ring.position.set(0,9.2,z);scene.add(ring);
+  box(.04,8,.04,0,13.3,z,brass);for(let a=0;a<8;a++){const x=Math.cos(a*Math.PI/4)*1.1,dz=Math.sin(a*Math.PI/4)*1.1;box(.06,.28,.06,x,9.4,z+dz,brass);glow(x,9.65,z+dz,.9)}
+  glow(0,9,z,6);pool(0,z,9);
+}
+// far window and entrance doors
+const winTex=tex(512,768,(g,w,h)=>{const sky=g.createLinearGradient(0,0,0,h);sky.addColorStop(0,'#ffe9bd');sky.addColorStop(.6,'#f2a457');sky.addColorStop(1,'#8a3d1c');g.fillStyle=sky;
+  g.beginPath();g.moveTo(0,h);g.lineTo(0,w/2);g.arc(w/2,w/2,w/2,Math.PI,0);g.lineTo(w,h);g.fill();g.strokeStyle='#2a150a';g.lineWidth=12;g.stroke();
+  for(let x=128;x<w;x+=128){g.beginPath();g.moveTo(x,20);g.lineTo(x,h);g.stroke()}for(let y=256;y<h;y+=128){g.beginPath();g.moveTo(0,y);g.lineTo(w,y);g.stroke()}
+  for(let a=Math.PI;a<=Math.PI*2;a+=Math.PI/6){g.beginPath();g.moveTo(w/2,w/2);g.lineTo(w/2+Math.cos(a)*w/2,w/2+Math.sin(a)*w/2);g.stroke()}g.beginPath();g.arc(w/2,w/2,90,0,7);g.stroke()});
+const win=new T.Mesh(new T.PlaneGeometry(9,13.5),new T.MeshBasicMaterial({map:winTex,transparent:true,fog:false}));win.position.set(0,7.8,END-3.9);scene.add(win);
+glow(0,8,END-2,22);box(28,18,.4,0,9,END-4.2,dark);box(28,18,.4,0,9,10.2,dark);
+for(const s of [-1,1]){box(2.1,6.4,.15,s*1.1,3.2,9.9);box(.12,.5,.12,s*.2,3,9.78,brass);box(5,.3,.7,0,6.7,9.7,dark)}
+// dust in the light
+const dust=new T.Points(new T.BufferGeometry(),new T.PointsMaterial({color:'#ffdca0',size:.035,transparent:true,opacity:.6,depthWrite:false}));
+{const a=[];for(let i=0;i<900;i++)a.push((rnd()-.5)*10,rnd()*9,8+rnd()*(END-10));dust.geometry.setAttribute('position',new T.Float32BufferAttribute(a,3))}scene.add(dust);
+
+// section signs
+function signTex(letter){return tex(256,320,(g,w,h)=>{g.fillStyle='#241208';g.fillRect(0,0,w,h);g.strokeStyle='#d5a85a';g.lineWidth=10;g.strokeRect(12,12,w-24,h-24);g.fillStyle='#ffe7b5';g.textAlign='center';
+  g.font='700 190px Georgia,serif';g.fillText(letter,w/2,220);g.font='600 30px Georgia,serif';g.fillStyle='#d5a85a';g.fillText('AUTHORS',w/2,276)})}
+const signs=[];
+for(let i=0;i<26;i++){
+  const s=i<13?-1:1,z=-(i%13)*L,m=new T.MeshBasicMaterial({map:signTex(AZ[i]),side:T.DoubleSide});
+  const blade=new T.Mesh(new T.PlaneGeometry(.9,1.12),m);blade.position.set(s*4.1,4.2,z-.66);scene.add(blade);box(.5,.05,.05,s*4.5,4.82,z-.66,brass);
+  const over=new T.Mesh(new T.PlaneGeometry(1.4,1.75),m);over.position.set(s*5.15,6.7,z-L/2);over.rotation.y=-s*Math.PI/2;scene.add(over);box(.08,.08,L,s*5,7.65,z-L/2,brass);
+  blade.userData.letter=over.userData.letter=i;signs.push(blade,over);
+}
+
+// the thousands of background books, drawn in one go
+const spineTex=tex(64,256,(g,w,h)=>{g.fillStyle='#e8e0d4';g.fillRect(0,0,w,h);const s=g.createLinearGradient(0,0,w,0);s.addColorStop(0,'rgba(0,0,0,.55)');s.addColorStop(.3,'rgba(0,0,0,0)');s.addColorStop(.75,'rgba(0,0,0,.05)');s.addColorStop(1,'rgba(0,0,0,.6)');g.fillStyle=s;g.fillRect(0,0,w,h);
+  g.fillStyle='#e9b85c';for(const y of [18,30,206,222])g.fillRect(0,y,w,5);g.fillStyle='rgba(60,30,10,.55)';g.fillRect(8,54,48,70);g.fillStyle='#e9b85c';for(let y=66;y<116;y+=14)g.fillRect(15,y,34,4)});
+const HUES=['#8c2f1c','#5e1f17','#23503d','#1f3c5c','#7a5420','#5a2440','#a5702c','#3c2a1e','#2f5a5e','#9b8259','#6e3b1d','#404a22'];
+let fill=null;
+function fillBooks(reserved){
+  if(fill){scene.remove(fill);fill.geometry.dispose()}
+  seed=99;const list=[];
+  faces.forEach((f,fi)=>f.rows.forEach((y,ri)=>{
+    let u=.08;
+    while(u<f.width-.2){
+      const w=.09+rnd()*.11,h=.5+rnd()*.28;
+      const clash=(reserved[fi+':'+ri]||[]).some(c=>u+w>c-.14&&u<c+.14);
+      if(!clash&&rnd()>.025)list.push([f,u+w/2,y,w,h,rnd()]);
+      u+=clash?.05:w+.008;
+    }
+  }));
+  const geo=new T.BoxGeometry(1,1,1),mat=new T.MeshLambertMaterial({map:spineTex});
+  fill=new T.InstancedMesh(geo,mat,list.length);const o=new T.Object3D(),c=new T.Color();
+  list.forEach(([f,u,y,w,h,r],i)=>{
+    const deep=f.ux?.34:.3;
+    o.position.set(f.ox+f.ux*u-f.nx*(deep/2+.03*r),y+h/2,f.oz+f.uz*u-f.nz*(deep/2+.03*r));
+    o.rotation.y=Math.atan2(f.nx,f.nz);o.scale.set(w,h,deep);o.updateMatrix();fill.setMatrixAt(i,o.matrix);
+    fill.setColorAt(i,c.set(HUES[(r*997|0)%HUES.length]).multiplyScalar(.75+r*.6));
+  });
+  scene.add(fill);
+}
+
+// real and example books, placed by author
+const surname=b=>{if(b.sort)return b.sort;const a=String(b.author||'').trim();return a.includes(',')?a.split(',')[0]:a.split(/\s+/).pop()||b.title};
+const letterOf=b=>{const c=surname(b).normalize('NFD').toUpperCase().match(/[A-Z]/);return c?AZ.indexOf(c[0]):0};
+const coverURL=b=>b.coverId&&/^[\w-]+$/.test(b.coverId)?'/_blob/'+b.coverId:b.cover_path&&typeof fileUrl==='function'?fileUrl('covers',b.cover_path):'';
+function wrap(g,text,x,y,max,lh){let line='';for(const word of text.split(/\s+/)){if(line&&g.measureText(line+' '+word).width>max){g.fillText(line,x,y);y+=lh;line=word}else line=line?line+' '+word:word}g.fillText(line,x,y);return y}
+function spineFor(b,col){return tex(96,448,(g,w,h)=>{g.fillStyle=col;g.fillRect(0,0,w,h);g.fillStyle='#f3cf7e';for(const y of [14,28,h-34,h-20])g.fillRect(0,y,w,6);
+  g.save();g.translate(w/2,h/2);g.rotate(Math.PI/2);g.textAlign='center';g.fillStyle='#fff3d6';let s=44;const t=b.title.length>30?b.title.slice(0,28)+'…':b.title;do{g.font=`700 ${s}px Georgia,serif`;s-=2}while(g.measureText(t).width>h-90&&s>18);g.fillText(t,0,s*.35);g.restore()})}
+function coverFor(b,col){return tex(358,512,(g,w,h)=>{g.fillStyle=col;g.fillRect(0,0,w,h);g.strokeStyle='#f3cf7e';g.lineWidth=6;g.strokeRect(20,20,w-40,h-40);g.lineWidth=2;g.strokeRect(34,34,w-68,h-68);
+  g.textAlign='center';g.fillStyle='#fff3d6';g.font='700 44px Georgia,serif';wrap(g,b.title,w/2,150,w-100,52);g.font='italic 28px Georgia,serif';g.fillStyle='#f3cf7e';wrap(g,b.author||'Unknown author',w/2,h-110,w-90,34)})}
+let catalog=[],meshes=[],dataKey=null;
+const leather={},pages=new T.MeshLambertMaterial({color:'#e8d8b4'}),bookGeo=new T.BoxGeometry(.17,.78,.5);
+function arrange(){
+  let real=[];try{real=books.filter(b=>b&&typeof b.title==='string')}catch(e){}
+  const key=(typeof loaded!=='undefined'&&loaded)+JSON.stringify(real.map(b=>[b.id,b.title,b.author,b.coverId,b.cover_path]));
+  if(key===dataKey)return;dataKey=key;
+  close(true);for(const m of meshes){scene.remove(m);m.material.forEach(x=>{if(x.map){x.map.dispose();x.dispose()}})}meshes=[];
+  const have=new Set(real.map(b=>b.title.toLowerCase()));
+  catalog=[...real,...(SAMPLES?CLASSICS.filter(b=>!have.has(b.title.toLowerCase())):[])];
+  const reserved={},used={};
+  [...catalog].sort((a,b)=>surname(a).localeCompare(surname(b))||a.title.localeCompare(b.title)).forEach(b=>{
+    const bay=letterOf(b),n=used[bay]=(used[bay]??-1)+1,side=Math.floor(n/70)%2?'near':'far';
+    const fi=faces.findIndex(f=>f.bay===bay&&f.which===side),f=faces[fi],ri=[2,1,3,4,0][Math.floor((n%70)/14)],col=n%14;
+    // read left to right from where the visitor stands
+    const u=side==='far'?2.4+col*.19:f.width-2.4-col*.19;
+    (reserved[fi+':'+ri]||=[]).push(u);
+    const colour=HUES[(n*5+bay*3)%HUES.length];
+    leather[colour]||=new T.MeshLambertMaterial({color:colour});
+    const spine=new T.MeshLambertMaterial({map:spineFor(b,colour),emissive:'#332211'}),cover=new T.MeshLambertMaterial({map:coverFor(b,colour),emissive:'#2a1c10'});
+    const m=new T.Mesh(bookGeo,[cover,leather[colour],pages,leather[colour],spine,pages]);
+    m.position.set(f.ox+f.ux*u-f.nx*.19,f.rows[ri]+.4,f.oz+f.nz*-.19);m.rotation.y=f.nz>0?0:Math.PI;
+    m.userData={book:b,letter:bay,face:side,home:m.position.clone(),turn:m.rotation.y,u};
+    scene.add(m);meshes.push(m);
+  });
+  fillBooks(reserved);search();
+}
+
+// walking
+const pos={x:0,z:6},keys=new Set();let yaw=0,pitch=.07,path=null,held=null,fov=0;
+function walkable(x,z){
+  if(Math.abs(x)<4.45)return z<9&&z>END-2.8&&!tables.some(([tx,tz])=>Math.abs(x-tx)<.95&&Math.abs(z-tz)<1.45);
+  if(Math.abs(x)>12.4||z>0||z<END)return false;
+  return Math.abs(z-Math.round(z/L)*L)>1;
+}
+const bayZ=z=>-(Math.min(BAYS-1,Math.max(0,Math.floor(-z/L)))+.5)*L;
+const turnTo=(a,b,k)=>a+Math.atan2(Math.sin(b-a),Math.cos(b-a))*k;
+function route(x,z){
+  const pts=[[pos.x,pos.z]],inAisle=Math.abs(pos.x)>4.4;
+  if(inAisle&&(bayZ(pos.z)!==bayZ(z)||Math.sign(x)!==Math.sign(pos.x)||Math.abs(x)<4.4))pts.push([pos.x,bayZ(pos.z)],[0,bayZ(pos.z)]);
+  else if(!inAisle)pts.push([0,pos.z]);
+  if(Math.abs(x)>4.4){if(!inAisle||pts.length>1&&pts[pts.length-1][0]===0)pts.push([0,bayZ(z)]);pts.push([x,bayZ(z)])}else pts.push([0,z]);
+  pts.push([x,z]);
+  return pts.filter((p,i)=>!i||Math.hypot(p[0]-pts[i-1][0],p[1]-pts[i-1][1])>.05);
+}
+function go(x,z,face,tilt,done){
+  close();const pts=route(x,z),lens=pts.slice(1).map((p,i)=>Math.hypot(p[0]-pts[i][0],p[1]-pts[i][1])),total=lens.reduce((a,b)=>a+b,0);
+  path={pts,lens,total,t:0,dur:calm?0:Math.min(4.8,Math.max(.9,total/17)),face,tilt,done};
+  $('skip').hidden=calm;
+}
+function along(d){const {pts,lens}=path;let i=0;while(i<lens.length-1&&d>lens[i])d-=lens[i++];const k=lens[i]?Math.min(1,d/lens[i]):1;return[pts[i][0]+((pts[i+1]||pts[i])[0]-pts[i][0])*k,pts[i][1]+((pts[i+1]||pts[i])[1]-pts[i][1])*k]}
+function fly(dt){
+  path.t=Math.min(1,path.t+(path.dur?dt/path.dur:1));
+  const t=path.t,e=t*t*(3-2*t),d=e*path.total,[x,z]=along(d),[ax,az]=along(Math.min(path.total,d+2.2));
+  pos.x=x;pos.z=z;
+  const near=path.face!=null&&path.total-d<3;
+  if(near)yaw=turnTo(yaw,path.face,Math.min(1,dt*7));else if(Math.hypot(ax-x,az-z)>.2)yaw=turnTo(yaw,Math.atan2(-(ax-x),-(az-z)),Math.min(1,dt*8));
+  pitch+=((near?path.tilt:.04)-pitch)*Math.min(1,dt*6);
+  if(t===1){if(path.face!=null){yaw=path.face;pitch=path.tilt}const done=path.done;path=null;$('skip').hidden=true;done&&done()}
+}
+function goLetter(i){
+  const s=i<13?-1:1;$('results').hidden=true;
+  go(s*6,-(i%13+.5)*L,0,.05,()=>say('Section '+AZ[i]+'. Look along the shelves on both sides.'));
+}
+function goBook(m){
+  const u=m.userData,h=u.home,far=u.face==='far';$('results').hidden=true;$('find').blur();
+  say('Walking to section '+AZ[u.letter]+'…');
+  const z=far?h.z+1.9:h.z-1.9;
+  go(h.x,z,far?0:Math.PI,Math.atan2(h.y-EYE,2),()=>take(m));
+}
+function take(m){
+  if(held&&held!==m)close();
+  held=m;const u=m.userData,b=u.book;say('');
+  $('cardTitle').textContent=b.title;$('cardAuthor').textContent=b.author||'Unknown author';
+  $('cardWhere').textContent='Section '+AZ[u.letter]+(b.category?' · '+b.category:'');
+  $('cardNote').textContent=b.sample?'Example title: no copy has been uploaded yet.':b.description||'';
+  $('cardRead').hidden=$('cardMore').hidden=!!b.sample;$('cardAsk').hidden=!b.sample;
+  if(!b.sample){$('cardRead').href='#read-'+b.id;$('cardMore').href='#book-'+b.id}
+  $('card').hidden=false;
+  const url=coverURL(b);
+  if(url&&!u.covered){u.covered=true;new T.TextureLoader().setCrossOrigin('anonymous').load(url,t=>{m.material[0].map.dispose();m.material[0].map=t;m.material[0].needsUpdate=true})}
+}
+function close(instant){if(held){const m=held;held=null;if(instant)m.position.copy(m.userData.home)}$('card').hidden=true}
+function say(t){$('hallMsg').textContent=t}
+$('cardClose').onclick=()=>close();
+$('cardAsk').onclick=()=>{$('reqTitle').value=$('cardTitle').textContent;$('reqText').value=$('cardAuthor').textContent;location.hash='request'};
+$('skip').onclick=()=>{if(path)path.t=.999};
+
+// search, A to Z strip and map
+function search(){
+  const q=$('find').value.trim().toLowerCase(),box=$('results');
+  if(!q){box.hidden=true;return}
+  const hits=meshes.filter(m=>(m.userData.book.title+' '+m.userData.book.author).toLowerCase().includes(q))
+    .sort((a,b)=>!!a.userData.book.sample-!!b.userData.book.sample||a.userData.book.title.localeCompare(b.userData.book.title)).slice(0,7);
+  box.replaceChildren(...hits.map(m=>{const b=m.userData.book,e=document.createElement('button'),s=document.createElement('small');e.type='button';e.textContent=b.title;
+    s.textContent=(b.author||'Unknown author')+' · Section '+AZ[m.userData.letter]+(b.sample?' · example':'');e.append(s);e.onclick=()=>{$('find').value=b.title;goBook(m)};return e}));
+  if(!hits.length){const p=document.createElement('p');p.textContent='No book found. You can request it from the Request page.';box.append(p)}
+  box.hidden=false;
+}
+$('find').oninput=$('find').onfocus=search;
+$('findForm').onsubmit=e=>{e.preventDefault();search();$('results').querySelector('button')?.click()};
+for(let i=0;i<26;i++){const b=document.createElement('button');b.type='button';b.textContent=AZ[i];b.setAttribute('aria-label','Go to section '+AZ[i]);b.onclick=()=>goLetter(i);$('az').append(b)}
+const map=$('map'),mg=map.getContext('2d'),mz=z=>map.height-12-(10-z)/(10-END+3)*(map.height-22),mx=x=>map.width/2+x*(map.width/30);
+function drawMap(){
+  mg.clearRect(0,0,map.width,map.height);mg.font='bold 13px Georgia';mg.textAlign='center';mg.textBaseline='middle';
+  mg.fillStyle='#6b1d12';mg.fillRect(mx(-1.7),mz(END),mx(1.7)-mx(-1.7),mz(8)-mz(END));
+  const cur=Math.abs(pos.x)>4.4?Math.floor(-pos.z/L)+(pos.x>0?13:0):-1;
+  for(let i=0;i<26;i++){const x=i<13?-9:9,z=-(i%13+.5)*L,on=held?held.userData.letter===i:cur===i;
+    mg.fillStyle=on?'#e8661a':'#3a2415';mg.fillRect(mx(x-4),mz(z)-6.5,mx(8)-mx(0),13);mg.fillStyle=on?'#160a02':'#f3dcae';mg.fillText(AZ[i],mx(x),mz(z)+.5)}
+  mg.save();mg.translate(mx(pos.x),mz(pos.z));mg.rotate(-yaw);mg.fillStyle='#fff';mg.beginPath();mg.moveTo(0,-8);mg.lineTo(5,6);mg.lineTo(-5,6);mg.fill();mg.restore();
+}
+map.onclick=e=>{const r=map.getBoundingClientRect(),x=(e.clientX-r.left)/r.width*map.width,y=(e.clientY-r.top)/r.height*map.height;
+  let best=0,d=1e9;for(let i=0;i<26;i++){const n=Math.hypot(x-mx(i<13?-9:9),y-mz(-(i%13+.5)*L));if(n<d){d=n;best=i}}goLetter(best)};
+
+// looking around, tapping books and the floor
+const cv=$('hallCanvas'),ray=new T.Raycaster(),ndc=new T.Vector2();let drag=null;
+function pick(e,list){const r=cv.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ndc,camera);return ray.intersectObjects(list)[0]}
+cv.onpointerdown=e=>{drag={x:e.clientX,y:e.clientY,moved:0};cv.setPointerCapture(e.pointerId);$('results').hidden=true;$('find').blur();cv.focus({preventScroll:true})};
+cv.onpointermove=e=>{
+  if(!drag){if(e.pointerType==='mouse'){const h=pick(e,meshes);cv.style.cursor=h?'pointer':'grab';$('tip').hidden=!h;if(h){$('tip').textContent=h.object.userData.book.title;const r=stage.getBoundingClientRect();$('tip').style.left=e.clientX-r.left+'px';$('tip').style.top=e.clientY-r.top+'px'}}return}
+  const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.x=e.clientX;drag.y=e.clientY;drag.moved+=Math.abs(dx)+Math.abs(dy);
+  if(drag.moved>6){if(path){path=null;$('skip').hidden=true;say('')}yaw+=dx*.005;pitch=Math.max(-.8,Math.min(.9,pitch+dy*.004));$('tip').hidden=true}
+};
+cv.onpointercancel=()=>drag=null;
+cv.onpointerup=e=>{
+  const d=drag;drag=null;if(!d||d.moved>6)return;
+  const hit=pick(e,[...meshes,...signs,floor,rug,fill]);if(!hit)return close();
+  if(meshes.includes(hit.object)){const m=hit.object;if(m===held)return close();return hit.distance<4.5?take(m):goBook(m)}
+  if(signs.includes(hit.object))return goLetter(hit.object.userData.letter);
+  if(held)return close();
+  if((hit.object===floor||hit.object===rug)&&walkable(hit.point.x,hit.point.z))go(hit.point.x,hit.point.z,null,0);
+};
+const MOVE={KeyW:'f',ArrowUp:'f',KeyS:'b',ArrowDown:'b',KeyA:'l',KeyD:'r',ArrowLeft:'tl',ArrowRight:'tr'};
+addEventListener('keydown',e=>{if($('hero').hidden||/INPUT|TEXTAREA|SELECT/.test(e.target.tagName))return;if(e.key==='Escape')close();const k=MOVE[e.code];if(k&&stage.getBoundingClientRect().bottom>200){e.preventDefault();keys.add(k)}});
+addEventListener('keyup',e=>keys.delete(MOVE[e.code]));addEventListener('blur',()=>keys.clear());
+for(const b of stage.querySelectorAll('[data-move]')){const k=b.dataset.move;b.onpointerdown=e=>{e.preventDefault();b.setPointerCapture(e.pointerId);keys.add(k)};b.onpointerup=b.onpointercancel=()=>keys.delete(k);
+  b.onclick=e=>{if(!e.detail){keys.add(k);setTimeout(()=>keys.delete(k),350)}}}
+$('toList').onclick=()=>$('libView').scrollIntoView({behavior:calm?'auto':'smooth'});
+
+function size(){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w<h?82:66;camera.updateProjectionMatrix()}
+new ResizeObserver(size).observe(stage);size();
+let last=performance.now(),seen=true;
+new IntersectionObserver(e=>seen=e[0].isIntersecting).observe(stage);
+const want=new T.Vector3(),dir=new T.Vector3(),right=new T.Vector3();
+function frame(now){
+  requestAnimationFrame(frame);
+  const dt=Math.min(.05,(now-last)/1000);last=now;
+  if(!seen||$('hero').hidden){keys.clear();return}
+  if(keys.size){
+    if(path){path=null;$('skip').hidden=true;say('')}close();
+    yaw+=((keys.has('tl')?1:0)-(keys.has('tr')?1:0))*dt*1.9;
+    const f=(keys.has('f')?1:0)-(keys.has('b')?1:0),s=(keys.has('r')?1:0)-(keys.has('l')?1:0),v=5.5*dt;
+    const x=pos.x+(-Math.sin(yaw)*f+Math.cos(yaw)*s)*v,z=pos.z+(-Math.cos(yaw)*f-Math.sin(yaw)*s)*v;
+    if(walkable(x,pos.z))pos.x=x;if(walkable(pos.x,z))pos.z=z;
+  }
+  if(path)fly(dt);
+  camera.position.set(pos.x,EYE+(path&&!calm?Math.sin(now/95)*.035:0),pos.z);camera.rotation.set(pitch,yaw,0);
+  torch.position.set(pos.x,EYE+.8,pos.z);
+  if(!calm){dust.position.y=Math.sin(now/4000)*.3;dust.position.x=Math.sin(now/6000)*.2}
+  // the chosen book comes off the shelf and turns its cover to you; the rest slide back
+  const k=calm?1:Math.min(1,dt*7);
+  for(const m of meshes){
+    const u=m.userData;
+    if(m===held){
+      const wide=stage.clientWidth>700;camera.updateMatrixWorld();camera.getWorldDirection(dir);right.setFromMatrixColumn(camera.matrixWorld,0);
+      want.copy(camera.position).addScaledVector(dir,wide?1.35:1.6).addScaledVector(right,wide?-.3:0);want.y+=wide?-.02:.2;
+      m.position.lerp(want,k);m.rotation.y=turnTo(m.rotation.y,yaw-Math.PI/2+.18,k);m.rotation.z=0;
+    }else if(!m.position.equals(u.home)){m.position.lerp(u.home,k);m.rotation.y=turnTo(m.rotation.y,u.turn,k);if(m.position.distanceTo(u.home)<.01){m.position.copy(u.home);m.rotation.y=u.turn}}
+  }
+  drawMap();renderer.render(scene,camera);
+}
+arrange();setInterval(arrange,1200);requestAnimationFrame(frame);
+addEventListener('hashchange',()=>{if(!$('hero').hidden){scrollTo(0,0);size()}});
+stage.classList.add('ready');
+window.hall={goBook:t=>{const m=meshes.find(m=>m.userData.book.title===t);m&&goBook(m)},state:()=>({x:pos.x,z:pos.z,yaw,books:meshes.length,filler:fill.count,held:held&&held.userData.book.title,flying:!!path})};
+})();

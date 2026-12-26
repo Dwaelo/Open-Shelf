@@ -23,4 +23,4 @@ Supabase's built-in email sender is heavily rate limited. Connect your own SMTP 
 - Add your own terms, privacy policy and copyright contact.
 
 ## Licence
-MIT. See `LICENSE`. It covers the code, not the books you upload or the pictures (`scholars.jpg`, `depth.jpg`).
+MIT. See `LICENSE`. It covers the code, not the books you upload.

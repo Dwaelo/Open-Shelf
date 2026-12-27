@@ -1,4 +1,4 @@
-# Open Shelf
+# E-Library
 
 A free, open-source book library. Anyone can read. Signed-in readers keep a shelf. The owner uploads books.
 

@@ -21,10 +21,12 @@ function render(){
   const list=books.filter(b=>(!c||b.category===c)&&(!lg||b.language===lg)&&(b.title+' '+b.author).toLowerCase().includes(q));
   if($('sort').value==='az')list.sort((a,b)=>a.title.localeCompare(b.title));
   $('more').hidden=list.length<=limit;
+  // category buttons only appear once someone is searching or filtering
+  $('chips').hidden=!q&&!c&&!lg;
   $('chips').replaceChildren(...cats.map(x=>{const t=el('button','',x);t.setAttribute('aria-pressed',x===c);t.onclick=()=>{$('cat').value=x===c?'':x;limit=24;render()};return t}));
-  $('status').textContent=!loaded?'Loading your books…':!books.length?(isAdmin?'Your shelf is empty. Open Upload to add your first book.':'No books here yet.'):!list.length?'No books match that search.':'';
+  $('status').textContent=!loaded?'Loading your books…':!books.length?(isAdmin?'Your shelf is empty. Open Upload to add your first book.':q?'No books match that search.':''):!list.length?'No books match that search.':'';
   $('shelf').replaceChildren(...list.slice(0,limit).map(makeCard));
-  // on phones the books stay on the library shelves until someone searches or filters
+  // the books stay on the library shelves until someone searches or filters
   $('shelf').classList.toggle('idle',!q&&!c&&!lg&&$('sort').value==='new');
 }
 // books that are not uploaded here (Gutenberg, textbooks, Open Library) keep their details with the saved entry
@@ -188,7 +190,7 @@ $('q').oninput=$('cat').onchange=$('lang').onchange=$('sort').onchange=()=>{limi
 $('more').onclick=()=>{limit+=24;render()};
 $('account').onclick=()=>{if(me)sb.auth.signOut();else Auth.open()};
 async function load(){
-  try{books=check(await sb.from('books').select('*').order('created_at',{ascending:false}));loaded=true;refresh()}
+  try{books=check(await sb.from('books').select('*').order('created_at',{ascending:false})).filter(b=>!(window.CONFIG.hidden||[]).includes(b.id));loaded=true;refresh()}
   catch(e){loaded=true;render();$('status').textContent='The library could not load. Refresh to try again.'}
 }
 async function loadUser(session){

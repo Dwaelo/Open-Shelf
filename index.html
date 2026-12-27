@@ -3,13 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Open Shelf</title>
+<title>E-Library</title>
+<link rel="icon" type="image/png" href="icon.png">
 <meta name="description" content="A free, open-source library. Read books and keep your own shelf.">
 <link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="style.css">
 </head>
 <body>
-<header><div class="wrap"><a class="brand" href="#library">Open Shelf</a>
+<header><div class="wrap"><a class="brand" href="#library" aria-label="E-Library"><img src="logo.png" alt="E"><span>Library</span></a>
 <nav aria-label="Main"><a href="#library" id="navLib">Library</a><a href="#shelfme" id="navMine">My Shelf</a><a href="#authors" id="navAu">Authors</a><a href="#request" id="navReq">Request</a><a href="#upload" id="navUp" hidden>Upload</a></nav><button id="account" type="button">Sign in</button></div></header>
 
 <div id="hero">
@@ -78,7 +79,7 @@
 
 
 </main>
-<footer><div class="wrap"><span>Open Shelf, a free and open-source library.</span><span><a href="#library">Library</a><a href="#authors">Authors</a><a href="#shelfme">My Shelf</a><a href="#request">Report a problem</a></span></div></footer>
+<footer><div class="wrap"><span>E-Library, a free and open-source library.</span><span><a href="#library">Library</a><a href="#authors">Authors</a><a href="#shelfme">My Shelf</a><a href="#request">Report a problem</a></span></div></footer>
 
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
@@ -88,6 +89,8 @@
 <script src="reader.js"></script>
 <script src="auth.js"></script>
 <script src="app.js"></script>
+<script src="donate.js"></script>
+<script src="credit.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="library3d.js"></script>
 <script src="genres.js"></script>

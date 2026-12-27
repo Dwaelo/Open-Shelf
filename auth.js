@@ -1,4 +1,4 @@
-// Open Shelf accounts: email and password. A pop-up to sign in, a full page to sign up.
+// E-Library accounts: email and password. A pop-up to sign in, a full page to sign up.
 // Email is only used to confirm a new account and to reset a forgotten password.
 (()=>{
 const $=id=>document.getElementById(id);
@@ -12,7 +12,7 @@ const pop=make(`<div id="auth" role="dialog" aria-modal="true" aria-labelledby="
 <form id="signForm"><div id="emailBox">${email('email')}</div>${secret('password','current-password')}
 <p class="a-forgot" id="forgotBox"><button type="button" id="forgot">Forgot password?</button></p>
 <p id="signMsg" class="a-msg" role="status"></p><button class="primary" type="submit" id="signGo"></button></form>
-<p class="a-alt" id="altNew">New to Open Shelf? <a href="#signup">Create an account</a></p>
+<p class="a-alt" id="altNew">New to E-Library? <a href="#signup">Create an account</a></p>
 <p class="a-alt" id="altBack"><button type="button" id="toSignIn">Back to sign in</button></p></div></div>`);
 const page=make(`<section id="joinView" aria-labelledby="joinTitle" hidden>
 <div class="j-art"><video id="joinArt" muted loop playsinline preload="none" aria-label="A bright library seen from above and up close, with other readers shown as named pointers, and a book being taken off the shelf and opened"></video><button type="button" id="joinPlay" class="j-play"></button><p>Old questions. New ways to read.</p></div>

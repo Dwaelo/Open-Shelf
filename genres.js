@@ -10,10 +10,10 @@ window.textbooks=()=>{
   if(!list)list=(STAX?fetch(STAX+'?list').then(r=>{if(!r.ok)throw 0;return r.json()}):Promise.resolve(window.STAX_SAMPLES||[])).catch(e=>{list=null;throw e});
   return list;
 };
-const textbook=b=>({ox:b.slug,title:b.title,author:'OpenStax',license:b.license});
+const textbook=b=>({ox:b.slug,title:b.title,author:'OpenStax',license:b.license,img:b.cover});
 
 const GENRES=[['Science','Science','science'],['Maths','Math','mathematics'],['Computing','Computer Science','computer_science'],['Business','Business','business'],['Social sciences','Social Sciences','social_sciences'],['Humanities','Humanities','humanities'],['Nursing','Nursing','nursing'],
-  ['Fiction',null,'fiction'],['Science fiction',null,'science_fiction'],['Fantasy',null,'fantasy'],['Mystery',null,'mystery'],['Romance',null,'romance'],['History',null,'history'],['Biography',null,'biography'],['Poetry',null,'poetry'],['Children',null,'children']];
+  ['Fiction',null,'fiction'],['Science fiction',null,'science_fiction'],['Fantasy',null,'fantasy'],['Mystery',null,'mystery'],['Romance',null,'romance'],['History',null,'history'],['Biography',null,'biography'],['Poetry',null,'poetry'],['Children',null,'children'],['Comics',null,null]];
 
 const open=btn('',  'Genres',()=>show(sheet.hidden));open.id='genresBtn';
 const sheet=h('div');sheet.id='genres';sheet.hidden=true;
@@ -24,7 +24,7 @@ function show(on){sheet.hidden=!on;open.setAttribute('aria-expanded',on);if(on&&
 async function get(book){
   show(false);
   // a free copy we can open here beats a link elsewhere
-  if(!book.ox&&live){
+  if(!book.ox&&!book.comic&&!book.ia&&live){
     try{
       const last=book.author.split(' ').pop(),res=await fetch(live+'?q='+encodeURIComponent((book.title+' '+last).slice(0,80)));
       const hit=res.ok&&(await res.json()).find(g=>g.title.toLowerCase().startsWith(book.title.toLowerCase())&&g.author.toLowerCase().endsWith(last.toLowerCase()));
@@ -33,7 +33,8 @@ async function get(book){
   }
   window.hall.add(book);
 }
-const row=(title,sub,book)=>{const b=btn('g-book',title,()=>get(book));b.append(h('small','',sub));return b};
+const row=(title,sub,book)=>{const b=btn('g-book',title,()=>get(book));b.append(h('small','',sub));
+  const art=window.coverArt?coverArt(book):'';if(art){const i=h('img');i.alt='';i.loading='lazy';i.onerror=()=>i.remove();i.src=art;b.prepend(i)}return b};
 const head=t=>h('h4','',t),note=t=>h('p','g-note',t);
 
 let asked=0;
@@ -42,6 +43,7 @@ async function pick(i){
   [...chips.children].forEach((c,k)=>{c.classList.toggle('on',k===i);c.setAttribute('aria-pressed',k===i)});
   out.replaceChildren();out.scrollTop=0;
   const textbooksBox=h('div'),others=h('div');out.append(textbooksBox,others);
+  if(GENRES[i][0]==='Comics'){others.append(head('Free comics'),...(window.COMICS||[]).map(c=>row(c.title,c.author+' · CC BY 4.0',c)));return}
   if(stax){
     textbooksBox.append(note('Loading textbooks…'));
     window.textbooks().then(all=>{

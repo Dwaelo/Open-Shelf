@@ -18,27 +18,54 @@ function render(){
   $('lang').replaceChildren(new Option('All languages',''),...langs.map(x=>new Option(x,x)));
   $('lang').value=langs.includes(ls)?ls:'';
   const q=$('q').value.trim().toLowerCase(),c=$('cat').value,lg=$('lang').value;
-  const list=books.filter(b=>(!c||b.category===c)&&(!lg||b.language===lg)&&(b.title+' '+b.author).toLowerCase().includes(q));
+  const words=q.split(/\s+/).filter(w=>w&&w!=='by');
+  const list=books.filter(b=>(!c||b.category===c)&&(!lg||b.language===lg)&&words.every(w=>(Finder.mode==='author'?String(b.author):b.title+' '+b.author).toLowerCase().includes(w)));
   if($('sort').value==='az')list.sort((a,b)=>a.title.localeCompare(b.title));
   $('more').hidden=list.length<=limit;
   // category buttons only appear once someone is searching or filtering
   $('chips').hidden=!q&&!c&&!lg;
   $('chips').replaceChildren(...cats.map(x=>{const t=el('button','',x);t.setAttribute('aria-pressed',x===c);t.onclick=()=>{$('cat').value=x===c?'':x;limit=24;render()};return t}));
-  $('status').textContent=!loaded?'Loading your books…':!books.length?(isAdmin?'Your shelf is empty. Open Upload to add your first book.':q?'No books match that search.':''):!list.length?'No books match that search.':'';
+  $('status').textContent=!loaded?'Loading your books…':!books.length?(isAdmin?'Your shelf is empty. Open Upload to add your first book.':''):!list.length&&(c||lg||!q)?'No books match that search.':'';
+  searchEverywhere(c||lg?'':q);
+  showComics(!q&&!c&&!lg);
   $('shelf').replaceChildren(...list.slice(0,limit).map(makeCard));
   // the books stay on the library shelves until someone searches or filters
   $('shelf').classList.toggle('idle',!q&&!c&&!lg&&$('sort').value==='new');
 }
+// the comics shelf: your own uploads marked Comics first, then the free series
+let allComics=false;
+function showComics(on){
+  const list=[...books.filter(b=>/^comics?$/i.test(b.category||'')),...(window.COMICS||[])];
+  $('comics').hidden=!on||!list.length;
+  if($('comics').hidden)return;
+  $('comicShelf').replaceChildren(...list.slice(0,allComics?list.length:6).map(makeCard));
+  $('moreComics').textContent=allComics?'Show fewer comics':'Show all comics';
+  $('moreComics').onclick=()=>{allComics=!allComics;render()};
+}
+// while someone is searching, also show what the rest of the library has
+function searchEverywhere(q){
+  const box=$('found');
+  if(!q){box.replaceChildren();return}
+  const local=window.hall&&window.hall.books?window.hall.books().filter(b=>!books.some(x=>x.id===b.id)):[];
+  Finder.find('page',q,local,r=>{
+    if($('q').value.trim().toLowerCase()!==q)return;
+    const parts=r.groups.flatMap(g=>{const s=el('div','shelf');s.append(...g.books.map(b=>outsideCard(b)));return[el('h3','group',g.title),s]});
+    const msg=r.short?(parts.length?'':'Keep typing…'):!r.done?'Searching more books…':r.failed?'Some of the search is not available right now.':parts.length||$('shelf').childElementCount?'':'No books match that search. You can ask for it on the Request page.';
+    if(msg)parts.push(el('p','note',msg));
+    box.replaceChildren(...parts);
+  });
+}
 // books that are not uploaded here (Gutenberg, textbooks, Open Library) keep their details with the saved entry
 const keyOf=b=>String(b.id).replace(/[^A-Za-z0-9_-]/g,'_').slice(0,100);
 const outside=b=>!books.some(x=>x.id===b.id);
-const details=b=>JSON.parse(JSON.stringify({id:b.id,title:b.title,author:b.author,pg:b.pg,ox:b.ox,ol:b.ol,sample:b.sample,cover:b.cover,year:b.year,access:b.access,license:b.license,language:b.language}));
+const details=b=>JSON.parse(JSON.stringify({id:b.id,title:b.title,author:b.author,pg:b.pg,ox:b.ox,ol:b.ol,sample:b.sample,ia:b.ia,comic:b.comic,official:b.official,url:b.url,pages:b.pages,img:b.img,cover:b.cover,year:b.year,access:b.access,license:b.license,language:b.language}));
 const shelved=()=>[...books,...Object.values(saved).map(s=>s.info).filter(i=>i&&outside(i))];
 function outsideCard(b){
   const card=el('div','book'),a=el('a'),cov=el('div','cover',b.title);
-  a.href='#shelfme';a.onclick=e=>{e.preventDefault();Reader.open(b)};
-  if(b.cover){const i=el('img');i.alt='';i.onerror=()=>i.remove();i.onload=()=>{cov.classList.add('img');cov.replaceChildren(i)};i.src='https://covers.openlibrary.org/b/id/'+encodeURIComponent(b.cover)+'-M.jpg'}
-  a.append(cov,el('h3','',b.title),el('p','',b.author||'Unknown author'),el('p','',b.ox?'Textbook':b.ol?'Open Library':'Project Gutenberg'));
+  a.href='#shelfme';a.onclick=e=>{e.preventDefault();b.official||b.comic&&a.closest('#found')?toShelf(b):Reader.open(b)};
+  const art=coverArt(b);
+  if(art){const i=el('img');i.alt='';i.onload=()=>{cov.classList.add('img');cov.replaceChildren(i)};i.src=art}
+  a.append(cov,el('h3','',b.title),el('p','',b.author||'Unknown author'),el('p','',b.official?'Official site':b.comic?'Comic':b.ox?'Textbook':b.ia&&!b.ol?'Internet Archive':b.ol?(b.access==='public'||!b.access?'Open Library':b.access==='borrowable'?'Borrow only':'Not free to read'):'Project Gutenberg'));
   card.append(a,mark(b,'liked','♡ Favourite','♥ Favourite','heart'));
   return card;
 }
@@ -187,6 +214,12 @@ function route(){
 addEventListener('hashchange',route);
 $('navUp').onclick=()=>startEdit(null);
 $('q').oninput=$('cat').onchange=$('lang').onchange=$('sort').onchange=()=>{limit=24;render()};
+$('q').before(Finder.toggle());
+// comics are fetched from the shelf, the same as walking up to one
+function toShelf(b){if(!window.hall||!window.hall.add)return Reader.open(b);$('hall').scrollIntoView({behavior:'smooth'});window.hall.add(b)}
+$('q').onkeydown=e=>{if(e.key==='Enter')$('found').querySelector('.book a')?.click()};
+Finder.onMode(()=>{$('q').placeholder=$('find').placeholder=Finder.hint();limit=24;render()});
+$('q').placeholder=$('find').placeholder=Finder.hint();
 $('more').onclick=()=>{limit+=24;render()};
 $('account').onclick=()=>{if(me)sb.auth.signOut();else Auth.open()};
 async function load(){
@@ -207,6 +240,7 @@ async function loadUser(session){
   $('navUp').hidden=!isAdmin;showInbox();refresh();
 }
 route();
+showComics(true);
 if(!sb){loaded=true;render();$('status').textContent='Add your Supabase details to config.js to open the library.'}
 else{
   load();

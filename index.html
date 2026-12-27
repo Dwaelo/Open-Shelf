@@ -32,11 +32,14 @@
 <main class="wrap">
 <section id="libView">
 <h2 class="big">Find your next book</h2>
-<div class="tools"><input id="q" type="search" placeholder="Search title or author" aria-label="Search title or author"><select id="cat" aria-label="Category"><option value="">All categories</option></select><select id="lang" aria-label="Language"><option value="">All languages</option></select><select id="sort" aria-label="Sort"><option value="new">Newest first</option><option value="az">Title A–Z</option></select></div>
+<div class="tools"><input id="q" type="search" placeholder="Search a book or author…" aria-label="Search a book or author"><select id="cat" aria-label="Category"><option value="">All categories</option></select><select id="lang" aria-label="Language"><option value="">All languages</option></select><select id="sort" aria-label="Sort"><option value="new">Newest first</option><option value="az">Title A–Z</option></select></div>
 <p class="note" id="status" role="status">Loading your books…</p>
 <div class="chips" id="chips"></div>
 <div class="shelf" id="shelf"></div>
+<div id="found"></div>
 <p style="text-align:center"><button id="more" hidden>Show more books</button></p>
+<section id="comics" hidden><h2 class="big">Comics</h2><div class="shelf" id="comicShelf"></div><p style="text-align:center"><button id="moreComics" type="button">Show all comics</button></p><p class="note">Pepper &amp; Carrot by <a href="https://www.peppercarrot.com/" target="_blank" rel="noopener">David Revoy</a>, shared under CC BY 4.0.</p><div class="official"><h3>Marvel and DC</h3><p>Read them in the publishers' own apps. These are paid services, separate from E-Library.</p><p><a class="btn" href="https://www.marvel.com/unlimited" target="_blank" rel="noopener">Marvel Unlimited ↗</a> <a class="btn" href="https://www.dcuniverseinfinite.com/" target="_blank" rel="noopener">DC Universe Infinite ↗</a></p><p class="note">DC's service is only offered in some countries.</p></div>
+</section>
 <div class="how"><div><h3>Browse freely</h3><p>No account needed. Search by title, author, category or language.</p></div>
 <div><h3>Read anywhere</h3><p>Open a book on your phone or computer, or download it.</p></div>
 <div><h3>Keep your shelf</h3><p>Sign in to save favourites, mark books to read later and track what you've finished.</p></div></div>
@@ -88,11 +91,14 @@
 <script src="config.js"></script>
 <script src="reader.js"></script>
 <script src="auth.js"></script>
+<script src="comics.js"></script>
+<script src="search.js"></script>
 <script src="app.js"></script>
 <script src="donate.js"></script>
 <script src="credit.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script src="library3d.js"></script>
 <script src="genres.js"></script>
+<!-- Cloudflare Web Analytics --><script type='module' src='https://static.cloudflareinsights.com/beacon.min.js' data-cf-beacon='{"token": "87c3773bf3394b0dbdfa6aa36a8b6a92"}'></script><!-- End Cloudflare Web Analytics -->
 </body>
 </html>

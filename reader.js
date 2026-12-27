@@ -30,16 +30,20 @@ async function load(b){
     const bundled=window.SAMPLE_TEXT&&window.SAMPLE_TEXT[b.title];
     if(bundled&&!PG)return textSource(gutenberg(bundled()));
     if(!PG)return missing('This book comes from Project Gutenberg. It opens on your live website, not in this preview.');
-    const res=await fetch(PG+(b.pg?'?id='+b.pg:'?title='+encodeURIComponent(b.title)+'&author='+encodeURIComponent(b.author)));
+    const res=await fetch(PG+'?format=html&'+(b.pg?'id='+b.pg:'title='+encodeURIComponent(b.title)+'&author='+encodeURIComponent(b.author)));
     if(res.status===404){b.missing=true;buttons();return missing('We could not find a copy of this book. Press "Request this book" and we will try to add it.')}
     if(!res.ok)throw 0;
-    return textSource(gutenberg(await res.text()));
+    const body=await res.text();
+    if(!/text\/html/.test(res.headers.get('content-type')))return textSource(gutenberg(body));
+    const blocks=gutenbergHtml(body);
+    await carryOver(b.id,blocks,PG+(b.pg?'?id='+b.pg:'?title='+encodeURIComponent(b.title)+'&author='+encodeURIComponent(b.author)));
+    return rich(blocks);
   }
   if(b.blocks)return textSource(b.blocks);
   const url=b.file_path?fileUrl('books',b.file_path):'/_blob/'+b.fileId;
   if(b.kind==='pdf')return pdfSource(await pdfjsLib.getDocument({url,isEvalSupported:false}).promise);
   const res=await fetch(url);if(!res.ok)throw 0;
-  if(b.kind==='epub')return textSource(await epubBlocks(await res.arrayBuffer()));
+  if(b.kind==='epub')return rich(await epubBlocks(await res.arrayBuffer()));
   const text=await res.text();
   return textSource(b.kind==='md'?paragraphs(text,true):chapters(paragraphs(text)));
 }
@@ -49,6 +53,90 @@ function gutenberg(text){
   text=text.replace(/\[Illustration(?:[^\[\]]|\[[^\]]*\])*\]/g,'').replace(/_([^_\n]{1,200})_/g,'$1');
   return chapters(paragraphs(text)).concat({t:'Text from Project Gutenberg.'});
 }
+// ---------- formatted books: keep headings, bold and italics ----------
+// formatted copies lay pages out differently, so they keep their own bookmark
+function rich(blocks){const s=textSource(blocks);s.key='pos3-';return s}
+const BLOCK=/^(P|DIV|H[1-6]|LI|UL|OL|BLOCKQUOTE|PRE|TABLE|TBODY|TR|SECTION|ARTICLE|HEADER|FOOTER|NAV|FIGURE|FIGCAPTION|CENTER|DL|DT|DD|HR|BODY)$/;
+const SKIP='script,style,[id^="pg-header"],[id^="pg-footer"],[id^="pg-machine"],[id^="pg-start"],[id^="pg-end"],.pg-boilerplate,.pagenum,.pageno,.page-number,.linenum,.caption,figcaption';
+function domBlocks(root){
+  const out=[];let text='',runs=[],level=0;
+  const flush=()=>{
+    // tidy the spaces while remembering where bold and italics begin and end
+    let t='';const map=[];
+    for(let i=0;i<text.length;i++){let c=text[i];map[i]=t.length;
+      if(c===' '&&(!t||/[ \n]$/.test(t)))continue;
+      if(c==='\n'){t=t.replace(/ $/,'');if(!t||t.endsWith('\n'))continue}
+      t+=c}
+    map[text.length]=t.length;t=t.replace(/[ \n]+$/,'');
+    if(t){const b={t};if(level){b.h=true;b.lvl=level;if(level>1)b.t=t.replace(/\n/g,' ')}
+      else{const r=runs.map(([a,z,k])=>[map[a],Math.min(map[z],t.length),k]).filter(x=>x[1]>x[0]);if(r.length)b.runs=r}
+      out.push(b)}
+    text='';runs=[];
+  };
+  const walk=(node,pre)=>{
+    for(const n of node.childNodes){
+      if(n.nodeType===3){text+=pre?n.nodeValue.replace(/\r/g,''):n.nodeValue.replace(/\s+/g,' ');continue}
+      if(n.nodeType!==1||n.matches(SKIP))continue;
+      const tag=n.tagName.toUpperCase();
+      // a picture of a decorated first letter still has to be read
+      if(tag==='IMG'){const a=(n.getAttribute('alt')||'').trim();if(/^["'“‘]?\p{L}$/u.test(a))text+=a;continue}
+      if(tag==='BR'){text+='\n';continue}
+      if(tag==='TD'||tag==='TH'){text+=' ';walk(n,pre);continue}
+      const block=BLOCK.test(tag),lv=/^H[1-6]$/.test(tag)?Math.min(3,+tag[1]):0;
+      if(block){flush();if(lv)level=lv;walk(n,pre||tag==='PRE');flush();if(lv)level=0;continue}
+      const k=/^(B|STRONG)$/.test(tag)||/(^|\s)(bold|boldfont)(\s|$)/.test(n.className)?'b':/^(I|EM|CITE)$/.test(tag)||/(^|\s)italic(\s|$)/.test(n.className)?'i':'',from=text.length;
+      walk(n,pre);if(k&&text.length>from)runs.push([from,text.length,k]);
+    }
+  };
+  walk(root,false);flush();return out;
+}
+// someone partway through the plain copy keeps their place: find the same sentence in the formatted one
+function findPlace(old,mark,blocks){
+  const letters=t=>t.toLowerCase().replace(/[^\p{L}\p{N}]/gu,'');
+  const [i,off]=mark;if(!old[i]||(!i&&!off))return null;
+  let next=old[i].t.slice(off);for(let j=i+1;next.length<200&&old[j];j++)next+=' '+old[j].t;
+  const all=blocks.map(b=>letters(b.t)),text=all.join('');
+  let at=-1;for(const n of [80,40]){const want=letters(next).slice(0,n);if(want.length>=20&&(at=text.indexOf(want))>=0)break}
+  if(at<0)return null;
+  let k=0;while(at>=all[k].length)at-=all[k++].length;
+  let c=0;for(let seen=0;c<blocks[k].t.length;c++){const l=letters(blocks[k].t[c]).length;if(l&&seen>=at)break;seen+=l}
+  return [k,c];
+}
+async function carryOver(id,blocks,url){
+  const was=read('pos2-'+id);if(!was||read('pos3-'+id))return;
+  try{
+    const res=await fetch(url);if(!res.ok)return;
+    const at=findPlace(gutenberg(await res.text()),JSON.parse(was),blocks);
+    if(at)save('pos3-'+id,JSON.stringify(at));
+  }catch(e){}
+}
+// headings with real reading under them are listed as chapters and begin on a fresh page
+function sections(blocks){
+  for(let i=0;i<blocks.length;i++){
+    const b=blocks[i];if(!b.h||b.t.length>140)continue;
+    let j=i+1,body=0;while(blocks[j]&&!blocks[j].h&&body<=250)body+=blocks[j++].t.length;
+    if(body>250){b.chapter=b.t.replace(/\n/g,' ').replace(/\.$/,'');b.brk=true}
+  }
+  return blocks;
+}
+function gutenbergHtml(html){
+  let blocks=domBlocks(new DOMParser().parseFromString(html,'text/html').body);
+  const a=blocks.findIndex(b=>/\*\*\* ?START OF TH/.test(b.t));if(a>=0)blocks=blocks.slice(a+1);
+  const z=blocks.findIndex(b=>/\*\*\* ?END OF TH/.test(b.t));if(z>=0)blocks=blocks.slice(0,z);
+  if(!blocks.length)throw 0;
+  return sections(blocks).concat({t:'Text from Project Gutenberg.'});
+}
+// one block, or the part of it that fits on this page
+function put(el,b,from=0,to=b.t.length){
+  el.textContent='';if(b.t.includes('\n'))el.classList.add('verse');if(b.lvl)el.classList.add('h'+b.lvl);
+  if(!b.runs){el.textContent=b.t.slice(from,to);return el}
+  const cuts=[...new Set([from,to,...b.runs.flatMap(r=>[r[0],r[1]]).filter(x=>x>from&&x<to)])].sort((x,y)=>x-y);
+  for(let i=0;i+1<cuts.length;i++){const a=cuts[i],z=cuts[i+1];let node=document.createTextNode(b.t.slice(a,z));
+    for(const [x,y,k] of b.runs)if(x<=a&&y>=z){const w=document.createElement(k==='b'?'strong':'em');w.append(node);node=w}
+    el.append(node)}
+  return el;
+}
+
 // plain text has no headings, so look for lines that read like one and have a chapter's worth of words after them
 function chapters(blocks){
   const named=t=>t.length<90&&/^(chapter|letter|book|part|volume|canto|act|stave|section|module|lesson|unit|preface|introduction|prologue|epilogue|appendix|conclusion)\b[\s.:\-—]*([0-9ivxlc]+\b|the |[a-z]+$)?/i.test(t)&&(/^(preface|introduction|prologue|epilogue|appendix|conclusion)/i.test(t)||/\s([0-9]+|[ivxlc]+|one|two|three|four|five|six|seven|eight|nine|ten|first|second|third|last)\b/i.test(t));
@@ -59,7 +147,7 @@ function chapters(blocks){
     let j=i+1,label=blocks[i].t,body=0;
     if(blocks[j]&&loud(blocks[j].t)&&!named(blocks[j].t)){label+=' — '+blocks[j].t;j++}
     for(let k=j;k<j+5&&blocks[k]&&!head(blocks[k]);k++)body+=blocks[k].t.length;
-    if(body>250){blocks[i].h=true;blocks[i].chapter=label.replace(/\.$/,'');for(let k=i+1;k<j;k++)blocks[k].h=true;i=j-1}
+    if(body>250){blocks[i].h=true;blocks[i].lvl=2;blocks[i].brk=true;blocks[i].chapter=label.replace(/\.$/,'');for(let k=i+1;k<j;k++)blocks[k].h=true;i=j-1}
   }
   return blocks;
 }
@@ -71,13 +159,13 @@ async function epubBlocks(data){
   const zip=await JSZip.loadAsync(data),xml=async p=>new DOMParser().parseFromString(await zip.file(p).async('string'),'application/xml');
   const opfPath=(await xml('META-INF/container.xml')).querySelector('rootfile').getAttribute('full-path'),opf=await xml(opfPath);
   const dir=opfPath.includes('/')?opfPath.slice(0,opfPath.lastIndexOf('/')+1):'',items=new Map([...opf.querySelectorAll('manifest > item')].map(i=>[i.getAttribute('id'),i.getAttribute('href')]));
-  const out=[],sel='h1,h2,h3,h4,p,li,pre';
+  const out=[];
   for(const ref of opf.querySelectorAll('spine > itemref')){
     const file=zip.file(decodeURIComponent(dir+items.get(ref.getAttribute('idref'))));if(!file)continue;
     const doc=new DOMParser().parseFromString(await file.async('string'),'text/html');
-    for(const e of doc.body.querySelectorAll(sel)){if(e.querySelector(sel))continue;const t=e.textContent.replace(/\s+/g,' ').trim();if(t)out.push({h:/^H\d/.test(e.tagName),t})}
+    out.push(...domBlocks(doc.body));
   }
-  if(!out.length)throw 0;return out;
+  if(!out.length)throw 0;return sections(out);
 }
 function textSource(blocks){
   let starts=[[0,0]],total=null;
@@ -87,14 +175,15 @@ function textSource(blocks){
     const inner=h('div','r-text');el.append(inner);inner.style.fontSize=zoom+'rem';
     const over=()=>inner.scrollHeight>inner.clientHeight+1;
     while(i<blocks.length){
-      const b=blocks[i],text=b.t.slice(off),p=h(b.h?'h3':'p',off?'cont':'',text);inner.append(p);
+      if(blocks[i].brk&&!off&&inner.querySelector('p'))break;
+      const b=blocks[i],text=b.t.slice(off),p=put(h(b.h?'h3':'p',off?'cont':''),b,off);inner.append(p);
       if(!over()){i++;off=0;continue}
       const cuts=[];for(let m,re=/\s+/g;(m=re.exec(text));)cuts.push(m.index+m[0].length);
       let lo=0,hi=cuts.length-1,fit=0;
-      while(lo<=hi){const mid=(lo+hi)>>1;p.textContent=text.slice(0,cuts[mid]);if(over())hi=mid-1;else{fit=cuts[mid];lo=mid+1}}
-      if(fit&&!b.h){p.textContent=text.slice(0,fit);off+=fit}
+      while(lo<=hi){const mid=(lo+hi)>>1;put(p,b,off,off+cuts[mid]);if(over())hi=mid-1;else{fit=cuts[mid];lo=mid+1}}
+      if(fit&&!b.h){put(p,b,off,off+fit);off+=fit}
       else if(inner.children.length>1){p.remove();const last=inner.lastElementChild;if(!b.h&&!off&&inner.children.length>1&&last.tagName==='H3'){last.remove();i--}}
-      else{const n=Math.min(text.length,200);p.textContent=text.slice(0,n);off+=n;if(off>=b.t.length){i++;off=0}}
+      else{const n=Math.min(text.length,200);put(p,b,off,off+n);off+=n;if(off>=b.t.length){i++;off=0}}
       break;
     }
     return[i,off];
@@ -121,7 +210,7 @@ function textSource(blocks){
     titles(){const reached=total==null?starts[starts.length-1][0]:Infinity;return heads.filter(x=>x.i<reached).map(x=>({title:x.title,page:pageOf(x.i)}))},
     // pages are built before they are on screen, so lay out from the measured break points
     draw(el,n){if(!ensure(n))return;ensure(n+1);const[a,x]=starts[n],[z,y]=starts[n+1]||[blocks.length,0],inner=h('div','r-text');inner.style.fontSize=zoom+'rem';
-      for(let i=a;i<=z&&i<blocks.length;i++){if(i===z&&!y)break;const off=i===a?x:0;inner.append(h(blocks[i].h?'h3':'p',off?'cont':'',blocks[i].t.slice(off,i===z?y:undefined)))}
+      for(let i=a;i<=z&&i<blocks.length;i++){if(i===z&&!y)break;const off=i===a?x:0;inner.append(put(h(blocks[i].h?'h3':'p',off?'cont':''),blocks[i],off,i===z?y:undefined))}
       el.append(inner,h('span','r-num',n+1))},
     prepare:async n=>ensure(n),
     mark:()=>JSON.stringify(starts[pos]||[0,0]),
@@ -230,7 +319,7 @@ async function show(){
   bookEl.replaceChildren(...need.map(n=>page(n)));bookEl.classList.toggle('spread',spread);
   const more=await src.has(pos+(spread?2:1));if(t!==token)return;
   prev.disabled=pos<=0;next.disabled=!more;status_();
-  if(book&&!book.missing)save('pos2-'+book.id,anchor||src.mark());
+  if(book&&!book.missing)save((src.key||'pos2-')+book.id,anchor||src.mark());
   for(const n of [pos+(spread?2:1),pos+(spread?3:2)])src.prepare(n);
 }
 // a leaf turning around the spine: front and back are whole pages
@@ -267,7 +356,7 @@ async function openCover(t){
   busy=false;if(t===token)await show();
 }
 function buttons(){
-  acts.replaceChildren();if(!book||book.blocks)return;
+  acts.replaceChildren();if(!book||book.blocks||book.official)return;
   if(typeof mark==='function'&&!book.missing)acts.append(mark(book,'liked','＋ Add to shelf','✓ On my shelf','r-save'));
   if(book.ol||book.ox)return;
   if(book.pg||book.sample){
@@ -286,12 +375,23 @@ function about(b){
   const card=h('div','r-info'),art=h('div','r-art'),text=h('div','r-facts'),links=h('div','r-links');
   art.append(h('span','',b.title));
   if(b.cover){const img=h('img');img.alt='Cover of '+b.title;img.onerror=()=>img.remove();img.src='https://covers.openlibrary.org/b/id/'+encodeURIComponent(b.cover)+'-L.jpg';art.append(img)}
-  links.append(btn('primary','Preview it here','',()=>preview(b,card)));
+  const buy=()=>link('Find a copy to buy','https://www.google.com/search?tbm=bks&q='+encodeURIComponent(b.title+' '+b.author),b.access==='public'?'':'primary');
+  links.append(btn(b.access==='public'?'primary':'','Preview it here','',()=>preview(b,card)));
   const link=(label,href,cls)=>{const a=h('a','btn'+(cls?' '+cls:''),label);a.href=href;a.target='_blank';a.rel='noopener';links.append(a)};
+  buy();
   link(b.access==='public'?'Read free on Open Library':b.access==='borrowable'?'Borrow on Open Library':'See it on Open Library','https://openlibrary.org/works/'+encodeURIComponent(b.ol));
-  link('Find a copy to buy','https://www.google.com/search?tbm=bks&q='+encodeURIComponent(b.title+' '+b.author));
   links.append(btn('','Ask us to add it','',()=>{document.getElementById('reqTitle').value=b.title;document.getElementById('reqText').value=b.author;close();location.hash='request'}));
-  text.append(h('h2','',b.title),h('p','',b.author+(b.year?' · first published '+b.year:'')),h('p','r-why','This book is not on our shelves to read here. You can get it from these places.'),links);
+  text.append(h('h2','',b.title),h('p','',b.author+(b.year?' · first published '+b.year:'')),h('p','r-why',b.access==='public'?'You can read this free on Open Library.':b.access==='borrowable'?'There is no free copy to keep, but you can borrow it on Open Library with a free account.':'We know of no free copy to read online, often because a book is still under copyright.'),links);
+  card.append(art,text);bookEl.style.width=bookEl.style.height='';bookEl.classList.remove('spread');bookEl.replaceChildren(card);
+}
+// Marvel and DC own their comics: say so kindly, and point to where they can be read
+function sorry(b){
+  const dc=b.official==='dc',card=h('div','r-info'),art=h('div','r-art'),text=h('div','r-facts'),links=h('div','r-links'),a=h('a','btn primary','Read it on '+b.author+' ↗');
+  art.append(h('span','',b.title));a.href=b.url;a.target='_blank';a.rel='noopener';links.append(a);
+  text.append(h('h2','',dc?'Awkward… DC keeps this one in its vault':'Awkward… Marvel won\'t lend us this one'),
+    h('p','','We tried to slip it onto our shelf, but superheroes have very serious lawyers. Sorry about that!'),
+    h('p','','You can read it the proper way on '+b.author+'\'s official site. Cape optional.'),
+    h('p','r-why',dc?'DC Universe Infinite is paid, and only offered in some countries.':'Marvel Unlimited is a paid service.'),links);
   card.append(art,text);bookEl.style.width=bookEl.style.height='';bookEl.classList.remove('spread');bookEl.replaceChildren(card);
 }
 // a sample of a book, shown by whoever has permission to show it: Google Books or the Internet Archive
@@ -333,23 +433,46 @@ async function preview(b,card){
     viewer.load(ids,()=>{if(gone())return;shell.remove();view.replaceChildren();archive()},()=>{});
   }catch(e){if(!gone())archive()}
 }
+// comics and Internet Archive scans are pictures of pages, shown straight from their own sites
+function framed(b){
+  const shell=h('div','r-preview'),bar=h('div','r-pvbar'),view=h('div','r-pvview'),credit=h('a','');
+  credit.target='_blank';credit.rel='noopener';
+  if(b.comic){
+    credit.textContent='Pepper & Carrot by David Revoy · CC BY 4.0 ↗';credit.href='https://www.peppercarrot.com/';
+    view.classList.add('r-comic');view.tabIndex=0;
+    let failed=0;
+    for(let p=0;p<=b.pages;p++){const img=h('img');img.alt='Page '+p+' of '+b.title;img.loading=p<3?'eager':'lazy';
+      img.onerror=()=>{img.remove();if(++failed===b.pages+1)view.prepend(h('p','',window.GUTENBERG?'These pages could not load. Try again later.':'Comic pages show on your live website, not in this preview.'))};
+      img.src=window.comicPage(b,p);view.append(img)}
+    const after=(window.COMICS||[])[(window.COMICS||[]).findIndex(c=>c.id===b.id)+1];
+    if(after)view.append(btn('','Next episode ›','',()=>open(after,{onClose:done})));
+  }else{
+    credit.textContent='From the Internet Archive ↗';credit.href='https://archive.org/details/'+encodeURIComponent(b.ia);
+    const f=h('iframe','');f.src='https://archive.org/embed/'+encodeURIComponent(b.ia);f.title=b.title;f.allowFullscreen=true;view.append(f);
+  }
+  bar.append(credit);shell.append(bar,view);root.classList.add('pv');
+  bookEl.style.width=bookEl.style.height='';bookEl.classList.remove('spread');bookEl.replaceChildren(shell);
+}
 // textbooks are read on OpenStax's own site, so their large files cost us nothing
 function onOpenStax(b){
   const card=h('div','r-info'),art=h('div','r-art'),text=h('div','r-facts'),links=h('div','r-links');
   art.append(h('span','',b.title));
+  if(b.img){const img=h('img');img.alt='Cover of '+b.title;img.onerror=()=>img.remove();img.src=b.img;art.append(img)}
   const a=h('a','btn primary','Read free on OpenStax');a.href='https://openstax.org/details/books/'+encodeURIComponent(b.ox);a.target='_blank';a.rel='noopener';links.append(a);
   text.append(h('h2','',b.title),h('p','','OpenStax · '+(b.license||'Creative Commons')),h('p','r-why','This textbook is free. It opens on the OpenStax website.'),links);
   card.append(art,text);bookEl.style.width=bookEl.style.height='';bookEl.classList.remove('spread');bookEl.replaceChildren(card);
 }
 async function open(b,opts={}){
   const t=++token;back=root.hidden?document.activeElement:back;book=b;src=null;busy=false;zoom=baseZoom();pos=0;anchor=null;closeWheel();pick.textContent='Pages ▾';done=opts.onClose||null;opened=location.hash;
-  root.hidden=false;document.body.classList.add('reading');root.classList.toggle('info',!!(b.ol||b.ox));root.classList.remove('pv');title.textContent=b.title;by.textContent=b.author||'';bookEl.replaceChildren();where.textContent='';prev.disabled=next.disabled=true;note.textContent='Opening…';buttons();shut.focus({preventScroll:true});
+  root.hidden=false;document.body.classList.add('reading');const free=b.comic||b.ia;root.classList.toggle('info',!!(b.ol||b.ox||b.official||free));root.classList.remove('pv');title.textContent=b.title;by.textContent=b.author||'';bookEl.replaceChildren();where.textContent='';prev.disabled=next.disabled=true;note.textContent='Opening…';buttons();shut.focus({preventScroll:true});
+  if(b.official){note.textContent='';return sorry(b)}
+  if(free){note.textContent='';return framed(b)}
   if(b.ol||b.ox){note.textContent='';return(b.ox?onOpenStax:about)(b)}
   try{
     const s=await load(b);if(t!==token)return;
     if(s.pdf){const v=(await s.pdf.getPage(1)).getViewport({scale:1});s.aspect=v.width/v.height}
     await Promise.all(['400','700'].map(w=>document.fonts.load(w+' 16px Figtree'))).catch(()=>{});await document.fonts.ready;if(t!==token)return;
-    src=s;measure();pos=b.missing?0:src.seek(read((s.pdf?'page-':'pos2-')+b.id)||read('pos2-'+b.id));if(spread)pos-=pos%2;
+    src=s;measure();pos=b.missing?0:src.seek(s.key?read(s.key+b.id):read((s.pdf?'page-':'pos2-')+b.id)||read('pos2-'+b.id));if(spread)pos-=pos%2;
     note.textContent='';await show();if(t===token)await openCover(t);if(t===token)countPages();
   }catch(e){console.warn(e);if(t===token)note.textContent='This book could not be opened. Close it and try again.'}
 }

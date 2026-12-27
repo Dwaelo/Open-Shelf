@@ -1,6 +1,6 @@
 // E-Library: the list of free OpenStax textbooks. The books themselves are read on openstax.org,
 // so their large files never pass through this site.
-const API = 'https://openstax.org/apps/cms/api/v2/pages/?type=books.Book&fields=title,book_state,license_name,high_resolution_pdf_url,book_subjects&limit=250';
+const API = 'https://openstax.org/apps/cms/api/v2/pages/?type=books.Book&fields=title,book_state,license_name,high_resolution_pdf_url,book_subjects,cover_url&limit=250';
 const FILES = 'https://assets.openstax.org/';
 
 export function shelfList(data) {
@@ -12,6 +12,7 @@ export function shelfList(data) {
       subjects: [...new Set((b.book_subjects || []).map(s => s.subject_name))],
       license: /NonCommercial/i.test(b.license_name) ? 'CC BY-NC-SA' : 'CC BY',
       url: b.high_resolution_pdf_url,
+      cover: b.cover_url?.startsWith(FILES) ? b.cover_url : undefined,
     }));
 }
 

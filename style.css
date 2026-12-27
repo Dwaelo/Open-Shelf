@@ -215,3 +215,16 @@ body.join{padding-bottom:0}
 #donateShut{position:absolute;top:8px;right:8px;width:32px;height:32px;min-height:0;padding:0;border:0;border-radius:50%;background:transparent;color:inherit;font-size:1.2rem;cursor:pointer}
 body.join #donate,body.join #donateBtn,body:has(#reader:not([hidden])) #donate,body:has(#auth:not([hidden])) #donate{display:none}
 @media(max-width:700px){#donate{right:12px;top:72px}#donateBtn{padding:8px 11px}#donateBtn .d-word{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}}
+.r-text h3{text-align:center;text-wrap:balance}.r-text h3.h1{font-size:1.5em;margin:.4em 0 .7em}.r-text h3.h2{font-size:1.3em;margin:.3em 0 .8em}.r-text h3.h3{font-size:1.1em;text-align:left}.r-text p+h3{margin-top:1.1em}.r-text strong{font-weight:700}.r-text .verse{white-space:pre-line}
+/* search: the Books / Authors switch and grouped results */
+.findby{display:inline-flex;flex:none;align-self:center;gap:2px;padding:3px;border:1px solid var(--line);border-radius:999px}.findby button{border:0;border-radius:999px;background:none;padding:6px 14px;font-size:.85rem}.findby button[aria-pressed="true"]{background:#e8661a;color:#160a02;font-weight:700}
+#results .findby{display:flex;margin:8px 12px;border-color:#6b4a24}#results .findby button{flex:1;width:auto;text-align:center;border:0;border-radius:999px}#results .findby button[aria-pressed="true"]{background:#e8661a}
+#results p.group{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;color:#e8a35a;padding:12px 16px 4px}
+#found h3.group{margin:24px 0 10px}#found .shelf{margin-bottom:8px}
+@media(max-width:640px){.tools>.findby{width:100%}.tools>.findby button{flex:1}}
+.r-pvbar a{color:#211a12}#reader.info.pv .r-comic{overflow-y:auto;background:#111;text-align:center}.r-comic img{display:block;width:100%;max-width:760px;height:auto;margin:0 auto 8px}.r-comic p{color:#f7f1e3;padding:20px}.r-comic button{margin:12px auto 20px;padding:10px 20px;border-radius:999px;background:#e8661a;color:#160a02;border:0;font-weight:700}
+#comics{margin-top:32px}
+#results button img,#genres .g-book img{float:left;width:34px;height:50px;object-fit:cover;margin-right:10px;border-radius:3px}#results button,#genres .g-book{overflow:hidden}
+.official{margin:28px 0 8px;padding:20px;border:1px solid var(--line);border-radius:14px;text-align:center}.official h3{margin:0 0 6px}.official .btn{display:inline-block;margin:4px;text-decoration:none}
+#comics a{color:#e8a35a}.official a.btn{color:#f7f1e3}
+#results a.out{display:block;padding:10px 16px;border-bottom:1px solid #3a2718;color:#f7f1e3;text-decoration:none;background:#2c1a0c}#results a.out:hover,#results a.out:focus-visible{background:#4a2a12}.official small{display:block}

@@ -77,6 +77,21 @@ export function search(list, query) {
   return list.filter(b => words.every(w => b.t.includes(w) || b.a.includes(w))).sort(rank(q)).slice(0, 8);
 }
 
+// every word must start a word in the title or the author's name
+export function lookup(list, query) {
+  const words = plain(query).split(' ').filter(Boolean);
+  if (words.join(' ').length < 3) return { titles: [], authors: [] };
+  const has = (text, w) => (' ' + text).includes(' ' + w);
+  const order = rank(words.join(' '));
+  let titles = list.filter(b => words.every(w => has(b.t, w) || has(b.a, w)) && words.some(w => has(b.t, w)));
+  const authors = list.filter(b => words.every(w => has(b.a, w)));
+  // one misspelt word should not hide a book
+  if (!titles.length && !authors.length && words.length > 2)
+    titles = list.filter(b => words.filter(w => has(b.t, w) || has(b.a, w)).length >= words.length - 1 && words.some(w => has(b.t, w)));
+  const out = rows => rows.sort(order).map(({ id, title, author, language }) => ({ id, title, author, language }));
+  return { titles: out(titles).slice(0, 16), authors: out(authors).slice(0, 40) };
+}
+
 export function find(list, title, author) {
   const t = plain(title).replace(/^(the|a) /, ''), a = plain(author).split(' ').pop();
   if (!t) return null;
@@ -112,6 +127,9 @@ export default async req => {
       if (!/^[a-z]$/.test(letter)) return reply('Not found', 404, 'text/plain', 3600);
       return reply(JSON.stringify(shelf(await books(), letter)), 200, 'application/json', 86400);
     }
+    if (p.has('find')) {
+      return reply(JSON.stringify(lookup(await books(), p.get('find').slice(0, 80))), 200, 'application/json', 86400);
+    }
     if (p.has('q')) {
       const hits = search(await books(), p.get('q').slice(0, 80)).map(({ id, title, author, language }) => ({ id, title, author, language }));
       return reply(JSON.stringify(hits), 200, 'application/json', 86400);
@@ -119,6 +137,11 @@ export default async req => {
     let id = Number(p.get('id'));
     if (!id) id = find(await books(), p.get('title'), p.get('author'))?.id;
     if (!Number.isInteger(id) || id <= 0) return reply('Not found', 404, 'text/plain', 3600);
+    // the formatted copy keeps headings, bold and italics; plain text is the fallback
+    if (p.get('format') === 'html') {
+      const rich = await fetch(`${MIRROR}/${id}/pg${id}-images.html`);
+      if (rich.ok) return reply(rich.body, 200, 'text/html; charset=utf-8', 2592000);
+    }
     const res = await fetch(`${MIRROR}/${id}/pg${id}.txt`);
     if (!res.ok) return reply('Not found', res.status === 404 ? 404 : 502, 'text/plain', res.status === 404 ? 3600 : 0);
     return reply(res.body, 200, 'text/plain; charset=utf-8', 2592000);
